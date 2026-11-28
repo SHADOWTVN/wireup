@@ -64,10 +64,29 @@ function filesUnder(dir: string): string[] {
   });
 }
 
-/** Every banned match in a set of files, as "file:line: what (text)". `greekAllowed` says where Greek letters may appear. */
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/** An image or other binary file (a NUL byte, as in every PNG): not read as text. Images are checked by pngTextChunks. */
+const isBinary = (file: string) => readFileSync(file).includes(0);
+
+/** The names of a PNG's text chunks (tEXt, zTXt, iTXt): words hidden in an image. Throws if the file is not a PNG. */
+function pngTextChunks(file: string): string[] {
+  const data = readFileSync(file);
+  if (!data.subarray(0, 8).equals(PNG_SIGNATURE)) throw new Error(`${file} is not a PNG`);
+  const found: string[] = [];
+  for (let at = 8; at + 8 <= data.length; ) {
+    const length = data.readUInt32BE(at);
+    const type = data.toString('latin1', at + 4, at + 8);
+    if (['tEXt', 'zTXt', 'iTXt'].includes(type)) found.push(type);
+    at += 12 + length;
+  }
+  return found;
+}
+
+/** Every banned match in a set of files, as "file:line: what (text)". `greekAllowed` says where Greek letters may appear. Binary files are skipped. */
 function scan(files: string[], greekAllowed: (file: string) => boolean): string[] {
   const hits: string[] = [];
   for (const file of files) {
+    if (isBinary(file)) continue;
     const rel = relative(ROOT, file);
     const rules = greekAllowed(rel) ? BANNED : [...BANNED, GREEK_LETTER];
     const lines = readFileSync(file, 'utf8').split('\n');
@@ -106,6 +125,19 @@ describe('content scan', () => {
     expect(scan(published.map((f) => join(ROOT, f)), () => false)).toEqual([]);
   });
 
+  it('images: the preview PNG is a real 1200×630 PNG under 300 KB, skipped as text, with no text chunks (in public/ and dist/)', () => {
+    const png = join(ROOT, 'public', 'og-image.png');
+    expect(existsSync(png)).toBe(true);
+    const data = readFileSync(png);
+    expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(data.length).toBeLessThan(300 * 1024);
+    expect(isBinary(png)).toBe(true);
+    const images = [...filesUnder(join(ROOT, 'public')), ...filesUnder(join(ROOT, 'dist'))].filter((f) => f.endsWith('.png'));
+    for (const f of images) expect(pngTextChunks(f), relative(ROOT, f)).toEqual([]);
+    expect(() => scan(images, () => false)).not.toThrow();
+    expect(scan(images, () => false)).toEqual([]);
+  });
+
   it('catches each banned word (the scanner itself works)', () => {
     const samples = [
       j('HY', '120'), j('Cre', 'te'), j('see ', 'u', 'oc', '.gr'), j('c', 'sd'), j('P', 'DF'), j('La', 'b 3'), j('Ex', 'p 2.1'), j('hand', 'out'),
@@ -123,7 +155,7 @@ describe('content scan', () => {
     const el = readFileSync(join(ROOT, GREEK_FILE), 'utf8');
     expect(GREEK_LETTER.re.test(el)).toBe(true);
     const others = sourceFiles().filter((f) => relative(ROOT, f).split(sep).join('/') !== 'src/i18n/el.ts');
-    expect(others.filter((f) => GREEK_LETTER.re.test(readFileSync(f, 'utf8'))).map((f) => relative(ROOT, f))).toEqual([]);
+    expect(others.filter((f) => !isBinary(f) && GREEK_LETTER.re.test(readFileSync(f, 'utf8'))).map((f) => relative(ROOT, f))).toEqual([]);
   });
 
   it.runIf(existsSync(join(ROOT, 'dist')))('finds no banned words in the build (dist/); Greek letters are expected there', () => {

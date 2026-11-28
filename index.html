@@ -4,10 +4,39 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>WireUp</title>
+    <meta name="description" content="WireUp is a breadboard and logic-chip simulator in the browser. Place chips, wires, LEDs and switches, switch the power on and see what your circuit does. In English and Greek." />
+    <link rel="canonical" href="https://shadowtvn.github.io/wireup/" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+
+    <!-- Link previews -->
+    <meta property="og:title" content="WireUp" />
+    <meta property="og:description" content="WireUp is a breadboard and logic-chip simulator in the browser. Place chips, wires, LEDs and switches, switch the power on and see what your circuit does. In English and Greek." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://shadowtvn.github.io/wireup/" />
+    <meta property="og:site_name" content="WireUp" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="el_GR" />
+    <meta property="og:image" content="https://shadowtvn.github.io/wireup/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The WireUp wordmark on a dark background with faint breadboard holes, above the line: Breadboard and logic-chip simulator." />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- The text in #root is for tools that do not run JavaScript. With JavaScript it is hidden before
+         the first paint, and the app replaces it; without, the noscript sentence below stands in for its last line. -->
+    <script>document.documentElement.classList.add('js');</script>
+    <style>.js #root > .fallback { display: none; }</style>
+    <noscript><style>.fallback-js { display: none; }</style></noscript>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="fallback">
+        <h1>WireUp</h1>
+        <p>WireUp is a breadboard and logic-chip simulator in the browser: place chips, wires, LEDs and switches, switch the power on and see what your circuit does.</p>
+        <p class="fallback-js">WireUp needs JavaScript to run.</p>
+        <noscript><p>WireUp needs JavaScript to run.</p></noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

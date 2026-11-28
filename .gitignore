@@ -1,0 +1,20 @@
+# Installed packages and the build
+node_modules/
+dist/
+
+# Caches and logs
+.vite/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Local settings and secrets
+.env
+.env.*
+*.local
+
+# Editor and system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

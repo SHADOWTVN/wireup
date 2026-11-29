@@ -1,6 +1,7 @@
 /** The simulation clock: the time and Run/Pause on the side; speed, step and reset in Advanced. */
-import type { ChangeEvent } from 'react';
+import { useSyncExternalStore, type ChangeEvent } from 'react';
 import { num, t } from '../i18n';
+import type { TimeStore } from './timeStore';
 
 export const SPEEDS = [
   { value: 1, label: 'speed.1' },
@@ -10,7 +11,7 @@ export const SPEEDS = [
 ] as const;
 
 export interface ClockLineProps {
-  timeMs: number;
+  time: TimeStore;
   paused: boolean;
   onPause(paused: boolean): void;
 }
@@ -20,12 +21,22 @@ export function ClockLine(p: ClockLineProps) {
   return (
     <section className="time-controls clock-line" aria-labelledby="time-title">
       <h3 id="time-title">
-        {t('time.title')} <span className="time-value" aria-live="off">t = {num(p.timeMs, 1)} ms</span>
+        {t('time.title')} <ClockTime time={p.time} />
       </h3>
       <button type="button" className="secondary" onClick={() => p.onPause(!p.paused)} aria-pressed={p.paused}>
         {t(p.paused ? 'time.run' : 'time.pause')}
       </button>
     </section>
+  );
+}
+
+/** "t = ... ms": the only part of the clock line that redraws as time passes. */
+export function ClockTime({ time }: { time: TimeStore }) {
+  const timeMs = useSyncExternalStore(time.subscribe, time.get, time.get);
+  return (
+    <span className="time-value" aria-live="off">
+      t = {num(timeMs, 1)} ms
+    </span>
   );
 }
 

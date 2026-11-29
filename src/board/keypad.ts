@@ -66,6 +66,15 @@ export function keypadReducer(state: KeypadState, action: KeypadAction): KeypadS
   }
 }
 
+/**
+ * A key or ENTER pressed on the trainer board (on screen or on the computer keyboard): nothing while the
+ * board has no power; ENTER takes `live`, what the display's first line shows, to freeze it while typing.
+ */
+export function keypadPress(powered: boolean, live: string, action: KeypadAction): KeypadAction | null {
+  if (!powered) return null;
+  return action.type === 'enter' ? { type: 'enter', top: live } : action;
+}
+
 /** A computer key as a keypad action, while the keypad has the focus: 0-9, A-F, * and #, and Enter. E and F type themselves. */
 export function keypadActionOfKey(key: string): KeypadAction | null {
   if (key === 'Enter') return { type: 'enter' };

@@ -388,6 +388,7 @@ export const en = {
   'insp.relayReleased': (p: { mA: number | null }, f: Fmt) =>
     `Released: ${p.mA !== null ? `the coil carries only ${f.num(p.mA, 1)} mA, so ` : ''}both poles touch their rest contacts.`,
   'insp.chipOff': 'The power supply is off.',
+  'insp.chipUnused': 'Not connected yet.',
   'insp.chipOk': (p: { vcc: string; gnd: string }) => `Powered: pin ${p.vcc} is at +5 V and pin ${p.gnd} at ground.`,
   'insp.chipReversed': 'Power is the wrong way round. A real chip can be destroyed by this.',
   'insp.chipNoPower': (p: { chip: string; number: string; vcc: string; gnd: string }) =>

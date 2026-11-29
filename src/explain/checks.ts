@@ -5,9 +5,10 @@
  */
 import type { Breadboard, Polarity } from '../board/breadboard';
 import type { IoBoard } from '../board/ioboard';
+import { inUse } from '../circuit/inUse';
 import { partRefIn } from '../circuit/labels';
 import { chipBlocks, getType, pinKind, type ChipInfo, type Part } from '../components/catalog';
-import { netState, RAIL_NODE, type Placed, type PinThing, type Thing } from './nets';
+import { netState, RAIL_NODE, type PinThing, type Thing } from './nets';
 
 /** A part's pin: what a warning points at on the board. */
 export interface PinRef {
@@ -64,13 +65,12 @@ export function structuralChecks(board: Breadboard, parts: readonly Part[], io?:
     out.push({ warning: { code: 'short-circuit' }, parts: needed.length ? needed : onNet, pins: [] });
   }
 
-  /** Something besides the pin itself is on its net. */
-  const touches = (part: Part, pin: string) => net.on(nodeOf(part, pin)).some((p: Placed) => !(p.partId === part.id && p.thing.kind === 'pin' && p.thing.pin === pin));
+  const used = inUse(board, parts, io);
 
   for (const chip of chipsOf(parts)) {
     const def = getType(chip.type);
     const info = def.chip as ChipInfo;
-    if (!def.pins.some((pin) => touches(chip, pin))) continue; // nothing wired to it yet
+    if (!used.part(chip)) continue; // nothing wired to it yet
     if (shorted) continue; // with + and ground joined, both lines are one: the short says it
     const label = `U${partRefIn(chip, parts).n}`;
     const { vcc, gnd } = info.power;
@@ -126,10 +126,10 @@ export function structuralChecks(board: Breadboard, parts: readonly Part[], io?:
   for (const chip of chipsOf(parts)) {
     const def = getType(chip.type);
     const info = def.chip as ChipInfo;
-    if (!def.pins.some((pin) => touches(chip, pin))) continue;
+    if (!used.part(chip)) continue;
     const reported = new Set<string>();
     for (const block of chipBlocks(info)) {
-      if (!block.outputs.some((pin) => touches(chip, pin))) continue;
+      if (!block.outputs.some((pin) => used.pin(chip, pin))) continue;
       for (const pin of block.inputs) {
         if (reported.has(pin) || def.pinRoles[pin]?.role === 'data') continue;
         const others = net.on(nodeOf(chip, pin)).filter((p) => !(p.partId === chip.id && p.thing.kind === 'pin' && p.thing.pin === pin));

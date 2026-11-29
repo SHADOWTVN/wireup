@@ -1,5 +1,5 @@
 /** Editing the board: tools, placing, moving, removing, switches, wire corners and keys (rules in ui/editor.ts). */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { IoBoard } from '../../board/ioboard';
 import type { Circuit } from '../../circuit/circuit';
 import type { ComponentType, Part, PartProps } from '../../components/catalog';
@@ -23,7 +23,7 @@ import {
   type Tool,
 } from '../editor';
 import type { Point } from '../layout';
-
+import { powerReminder, type PowerReminder } from '../powerReminder';
 
 export interface EditorOptions {
   circuit: Circuit;
@@ -56,7 +56,13 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
 
   const selected = selectedId ? circuit.getPart(selectedId) ?? null : null;
   const placing = pending !== null || tool !== 'select';
-  const powerTip = (text: Text) => say(powerOn ? [...(Array.isArray(text) ? text : [text as Msg]), msg('ed.powerTip')] : text, powerOn);
+  // The real-bench reminder: with the first change after each power-on only.
+  const reminderRef = useRef<PowerReminder>(powerReminder());
+  useEffect(() => reminderRef.current.power(powerOn), [powerOn]);
+  const powerTip = (text: Text) => {
+    const due = reminderRef.current.due();
+    say(due ? [...(Array.isArray(text) ? text : [text as Msg]), msg('ed.powerTip')] : text, due);
+  };
   /** After a finished change: the comment on what it joins (if comments are on), else `fallback`. */
   const report = (before: ReturnType<typeof snapshot>, fallback: Text) => {
     const c = explainChange(circuit.breadboard, before, circuit.getParts(), io);

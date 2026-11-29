@@ -1,12 +1,15 @@
-/** The simulation clock: relays move after a delay, chips remember outputs; runs at real time × speed per frame. */
+/**
+ * The simulation clock in React: a frame loop driving the clock engine (src/ui/clockEngine.ts).
+ * The time on screen is not React state: a clock update redraws only the clock text and the open
+ * time graph, which subscribe to `time`. The app re-renders when a relay moves, not as time passes.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { IoBoard, SwitchValues } from '../../board/ioboard';
 import type { Circuit } from '../../circuit/circuit';
-import type { OutputDrive } from '../../components/catalog';
 import { simulateBench, type BenchResult, type ChipMemories } from '../../sim/bench';
-import { advance, createTimeState, hasPending, relayPositions, resetClock, type TraceSample } from '../../sim/timing';
-
-type Logic = Record<string, Record<string, OutputDrive>>;
+import type { TraceSample } from '../../sim/timing';
+import { createClockEngine, type ClockEngine, type ClockNow, type Logic } from '../clockEngine';
+import type { TimeStore } from '../timeStore';
 
 export interface ClockInputs {
   powerOn: boolean;
@@ -18,7 +21,8 @@ export interface ClockInputs {
 export interface Clock {
   /** What is on screen now. */
   result: BenchResult;
-  timeMs: number;
+  /** The time on screen. Not React state: only the clock text and the time graph subscribe to it. */
+  time: TimeStore;
   speed: number;
   setSpeed(speed: number): void;
   paused: boolean;
@@ -37,107 +41,58 @@ export interface Clock {
 
 export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Clock {
   const { powerOn, ioValues, version } = inputs;
-  const timeRef = useRef(createTimeState());
-  const logicRef = useRef<Logic>({});
-  const memoryRef = useRef<ChipMemories>({});
-  /** Set when something changed that the clock must react to. */
-  const dirtyRef = useRef(true);
   const [relays, setRelays] = useState<Record<string, boolean>>({});
-  const [timeMs, setTimeMs] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [paused, setPausedState] = useState(false);
   // The frame loop reads the latest values through this, without restarting.
-  const live = useRef({ powerOn, ioValues, speed, paused });
+  const live = useRef<ClockNow>({ circuit, io, powerOn, ioValues, speed, paused });
   useEffect(() => {
-    live.current = { powerOn, ioValues, speed, paused };
+    live.current = { circuit, io, powerOn, ioValues, speed, paused };
   });
-
-  /** Run the clock forward by dtMs of simulated time. */
-  const run = (dtMs: number) => {
-    const st = timeRef.current;
-    if (!dirtyRef.current && !hasPending(st)) {
-      st.t += dtMs; // nothing can move: just let time pass
-      return;
-    }
-    dirtyRef.current = false;
-    const before = JSON.stringify(relayPositions(st));
-    const L = live.current;
-    advance(st, circuit, st.t + dtMs, (fixedRelays) => {
-      const r = simulateBench(circuit, { powerOn: L.powerOn, io, ioValues: L.ioValues, fixedRelays, initialLogic: logicRef.current, initialMemory: memoryRef.current });
-      logicRef.current = r.logic;
-      memoryRef.current = r.memory;
-      return r;
-    });
-    const after = relayPositions(st);
-    if (JSON.stringify(after) !== before) setRelays(after);
-  };
-  const runRef = useRef(run);
-  useEffect(() => {
-    runRef.current = run;
-  });
+  const engineRef = useRef<ClockEngine | null>(null);
+  engineRef.current ??= createClockEngine(() => live.current, setRelays);
+  const engine = engineRef.current;
 
   useEffect(() => {
-    dirtyRef.current = true;
-  }, [version, powerOn, ioValues]);
+    engine.markDirty();
+  }, [engine, version, powerOn, ioValues]);
 
   useEffect(() => {
     let raf = 0;
-    let last = performance.now();
-    let lastShown = 0;
+    engine.start(performance.now());
     const frame = (now: number) => {
-      const L = live.current;
-      // Simulated time = real time × speed (at most 100 ms of real time per frame).
-      const dt = L.paused ? 0 : Math.min(now - last, 100) * L.speed;
-      last = now;
-      if (dt > 0 || dirtyRef.current) runRef.current(dt);
-      if (now - lastShown > 100) {
-        lastShown = now;
-        setTimeMs(timeRef.current.t);
-      }
+      engine.frame(now);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [engine]);
 
   // Pure: the new outputs are remembered just after the screen updates (below), not during it.
   const result = useMemo(
-    () => simulateBench(circuit, { powerOn, io, ioValues, fixedRelays: relays, initialLogic: logicRef.current, initialMemory: memoryRef.current }),
-    [circuit, io, powerOn, ioValues, relays, version],
+    () => simulateBench(circuit, { powerOn, io, ioValues, fixedRelays: relays, initialLogic: engine.logic, initialMemory: engine.memory }),
+    [circuit, io, powerOn, ioValues, relays, version, engine],
   );
   useEffect(() => {
-    logicRef.current = result.logic;
-    memoryRef.current = result.memory;
-  }, [result]);
+    engine.logic = result.logic;
+    engine.memory = result.memory;
+  }, [engine, result]);
 
   return {
     result,
-    timeMs,
+    time: engine.time,
     speed,
     setSpeed,
     paused,
     setPaused: (p) => {
       setPausedState(p);
       live.current.paused = p; // stop the clock from the very next frame
-      setTimeMs(timeRef.current.t); // and show exactly where it stopped
+      engine.showNow(); // and show exactly where it stopped
     },
-    step: () => {
-      run(1);
-      setTimeMs(timeRef.current.t);
-    },
-    resetClock: () => {
-      resetClock(timeRef.current);
-      setTimeMs(0);
-    },
-    forget: () => {
-      timeRef.current = createTimeState();
-      logicRef.current = {};
-      memoryRef.current = {};
-      dirtyRef.current = true;
-      setRelays({});
-      setTimeMs(0);
-    },
-    trace: (id) => timeRef.current.trace[id] ?? [],
-    snapshot: () => ({ relays: relayPositions(timeRef.current), logic: logicRef.current, memory: memoryRef.current }),
+    step: engine.step,
+    resetClock: engine.resetClock,
+    forget: engine.forget,
+    trace: engine.trace,
+    snapshot: () => ({ relays: engine.relays(), logic: engine.logic, memory: engine.memory }),
   };
 }

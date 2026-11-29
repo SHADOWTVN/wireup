@@ -1,7 +1,8 @@
 /** A relay's coil current over the last 40 ms; folded away by default, so you can predict it first. */
-import type { ChangeEvent } from 'react';
+import { useSyncExternalStore, type ChangeEvent } from 'react';
 import { t } from '../i18n';
 import type { TraceSample } from '../sim/timing';
+import type { TimeStore } from './timeStore';
 
 export const GRAPH_WINDOW_MS = 40;
 
@@ -11,8 +12,10 @@ export interface TimeGraphProps {
   relays: { id: string; label: string }[];
   relayId: string | null;
   onRelay(id: string): void;
-  trace: TraceSample[];
-  timeMs: number;
+  /** A relay's recent coil current, read when the graph redraws. */
+  trace(relayId: string): TraceSample[];
+  /** The clock: the open graph redraws as it moves on, the rest of the app does not. */
+  time: TimeStore;
 }
 
 const W = 400;
@@ -31,13 +34,19 @@ export function TimeGraph(p: TimeGraphProps) {
       </section>
     );
   }
-  const t1 = Math.max(GRAPH_WINDOW_MS, p.timeMs);
+  return <OpenTimeGraph {...p} />;
+}
+
+function OpenTimeGraph(p: TimeGraphProps) {
+  const timeMs = useSyncExternalStore(p.time.subscribe, p.time.get, p.time.get);
+  const trace = p.relayId === null ? [] : p.trace(p.relayId);
+  const t1 = Math.max(GRAPH_WINDOW_MS, timeMs);
   const t0 = t1 - GRAPH_WINDOW_MS;
   const x = (t: number) => L + ((t - t0) / GRAPH_WINDOW_MS) * (W - L - 6);
   const y = (mA: number) => 6 + (1 - mA / MAX_MA) * (H - B - 6);
   // A step line: each value holds until the next sample.
   const pts: string[] = [];
-  const samples = p.trace.filter((s) => s.t <= p.timeMs);
+  const samples = trace.filter((s) => s.t <= timeMs);
   let prev: TraceSample | undefined;
   for (const s of samples) {
     if (s.t < t0) {
@@ -49,7 +58,7 @@ export function TimeGraph(p: TimeGraphProps) {
     prev = s;
   }
   if (!pts.length) pts.push(`${x(t0)},${y((prev?.currentA ?? 0) * 1000)}`);
-  pts.push(`${x(Math.min(p.timeMs, t1))},${y((prev?.currentA ?? 0) * 1000)}`);
+  pts.push(`${x(Math.min(timeMs, t1))},${y((prev?.currentA ?? 0) * 1000)}`);
   const ticks: number[] = [];
   for (let t = Math.ceil(t0 / 5) * 5; t <= t1; t += 5) ticks.push(t);
 

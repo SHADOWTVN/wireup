@@ -447,8 +447,8 @@ export function App() {
               relays={relayParts.map((p) => ({ id: p.id, label: labels[p.id] }))}
               relayId={graphShows}
               onRelay={setGraphRelay}
-              trace={graphShows ? clock.trace(graphShows) : []}
-              timeMs={clock.timeMs}
+              trace={clock.trace}
+              time={clock.time}
             />
           </Fold>
         </section>
@@ -461,7 +461,7 @@ export function App() {
               say(msg(powerOn ? 'app.powerOff' : 'app.powerOn'));
             }}
           />
-          <ClockLine timeMs={clock.timeMs} paused={clock.paused} onPause={clock.setPaused} />
+          <ClockLine time={clock.time} paused={clock.paused} onPause={clock.setPaused} />
           {result.io && (
             <IoPanel
               reading={result.io}

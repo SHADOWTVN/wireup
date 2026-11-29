@@ -2,7 +2,7 @@
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { connectedSwitches, display, IO_SETUPS, MEMORY_SWITCHES, setupConnects, SWITCHES, type IoSetup, type SwitchName, type SwitchValues } from '../board/ioboard';
 import { hexDigits, hexScreen } from '../board/hexDisplay';
-import { digitOfKey, KEYPAD_ROWS, keypadActionOfKey, type KeypadAction, type KeypadState } from '../board/keypad';
+import { digitOfKey, KEYPAD_ROWS, keypadActionOfKey, keypadPress, type KeypadAction, type KeypadState } from '../board/keypad';
 import { t } from '../i18n';
 import { withEnterHint } from './hoverHint';
 import type { IoReading } from '../sim/bench';
@@ -94,7 +94,10 @@ function HexView({ live, keypad, powered, connected, onOpen, onHint }: { live: s
 
 /** The keypad: 16 keys and ENTER. What it types shows on the hex display's second line. */
 function KeypadView({ powered, connected, live, onKeypad }: { powered: boolean; connected: boolean; live: string; onKeypad(a: KeypadAction): void }) {
-  const act = (a: KeypadAction) => powered && onKeypad(a.type === 'enter' ? { type: 'enter', top: live } : a);
+  const act = (a: KeypadAction) => {
+    const press = keypadPress(powered, live, a);
+    if (press) onKeypad(press);
+  };
   const keyDown = (e: KeyboardEvent) => {
     const a = keypadActionOfKey(e.key);
     if (!a) return;

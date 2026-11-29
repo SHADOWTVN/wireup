@@ -215,7 +215,7 @@ export function simulateBench(circuit: Circuit, benchOptions: BenchOptions): Ben
   const relayParts = circuit.getParts().filter((p) => getType(p.type).relay);
   const logicOutputs: Record<string, Record<string, OutputDrive>> = {};
   for (const c of chips) logicOutputs[c.id] = { ...(initialLogic[c.id] ?? {}) };
-  // What each chip drove at the moment before, for chips with memory (the 4511 latch).
+  // What each chip drove at the moment before, for blocks that read their own previous outputs.
   const before: Record<string, Record<string, OutputDrive>> = {};
   for (const c of chips) before[c.id] = { ...(initialLogic[c.id] ?? {}) };
   // Storage from the moment before, fixed while this moment settles; none yet: just powered up, random contents.

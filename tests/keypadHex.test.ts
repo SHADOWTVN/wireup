@@ -1,5 +1,5 @@
 /**
- * Regression tests for the trainer board's keypad and hex display, end to end on the breadboard.
+ * Regression tests for the I/O board's keypad and hex display, end to end on the breadboard.
  *
  * UNVERIFIED: there is no datasheet and no bench checklist for these. Every expectation comes from the
  * README ("Keypad + hex display" and "Keypad" under Limits) or from a labelled example value in

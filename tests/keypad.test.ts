@@ -1,4 +1,4 @@
-/** The trainer board's keypad and hex display: typing, sending, the two lines, the 16 outputs and inputs, and the computer keyboard. */
+/** The I/O board's keypad and hex display: typing, sending, the two lines, the 16 outputs and inputs, and the computer keyboard. */
 import { describe, expect, it } from 'vitest';
 import { ioOutputLevel, KEYPAD_CONNECTOR } from '../src/board/ioboard';
 import { digitOfKey, KEYPAD_ROWS, KEYPAD_START, keypadActionOfKey, keypadReducer, type KeypadAction, type KeypadKey } from '../src/board/keypad';

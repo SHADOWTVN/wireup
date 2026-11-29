@@ -1,5 +1,5 @@
 /**
- * The keypad and the hex display's second line, run by the trainer board: ENTER moves the cursor to
+ * The keypad and the hex display's second line, run by the I/O board: ENTER moves the cursor to
  * the second line and freezes the first; up to four hex digits overwrite from the left (the others
  * keep what was sent last); ENTER again sends them on K15...K0 and the first line follows the circuit
  * again. It sends 0000 at power-up and after power-off, when the second line is hidden until ENTER.
@@ -67,7 +67,7 @@ export function keypadReducer(state: KeypadState, action: KeypadAction): KeypadS
 }
 
 /**
- * A key or ENTER pressed on the trainer board (on screen or on the computer keyboard): nothing while the
+ * A key or ENTER pressed on the I/O board (on screen or on the computer keyboard): nothing while the
  * board has no power; ENTER takes `live`, what the display's first line shows, to freeze it while typing.
  */
 export function keypadPress(powered: boolean, live: string, action: KeypadAction): KeypadAction | null {

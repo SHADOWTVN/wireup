@@ -1,7 +1,7 @@
 /**
  * Undo and redo: a list of board changes, each kept as the circuit's state before and after it.
  * Only what is built counts (placing, moving, removing, reshaping, clearing, loading, and the
- * trainer board's cable setup); pressing switches, the power, the clock and the keypad are not. No React, so it can be tested.
+ * I/O board's cable setup); pressing switches, the power, the clock and the keypad are not. No React, so it can be tested.
  */
 import type { IoSetup } from '../board/ioboard';
 import type { CircuitState } from './circuit';
@@ -15,7 +15,7 @@ export type StepWhat =
   | { kind: 'setup'; setup: IoSetup }
   | { kind: 'changed' };
 
-/** The circuit, and the setup when the trainer board is attached. */
+/** The circuit, and the setup when the I/O board is attached. */
 export type BenchState = CircuitState & { setup?: IoSetup };
 
 export interface Step {
@@ -84,7 +84,7 @@ export interface Tracker {
   nextRedo(): StepWhat | null;
 }
 
-/** What a tracker records: a circuit, or the circuit with the trainer board's setup. */
+/** What a tracker records: a circuit, or the circuit with the I/O board's setup. */
 export interface Undoable {
   state(): BenchState;
   restore(state: BenchState): void;

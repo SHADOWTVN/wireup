@@ -9,27 +9,29 @@ It is a free-build sandbox: there are no tasks to complete. WireUp describes wha
 - **Breadboard:** four modules of 64 columns, rows A–E and F–J on either side of a central channel, with split power rails, pre-installed bridge wires and a 5 V supply with overload protection.
 - **Parts:** wire (with bends), 220 Ω resistor, LED (red or yellow), push-button changeover switch (pins COM, 1 and 0), and a relay with two changeover switches.
 - **Chips:** 74HC02 (NOR), 74HC04 (NOT), 74HC08 (AND), 74HC32 (OR), 74HC86 (XOR), 74HC4511 (BCD to 7-segment decoder), 74HC283 (4-bit adder), 74HC573 (latches), 74HC574 (flip-flops), 74HC257 (multiplexers) and a 62256-type 32K × 8 static RAM.
-- **Trainer board**, cabled to rows A–B of the top module in one of two setups, chosen on the trainer board:
-  - **Switches + LEDs** (2 ribbon cables): eight switches (Q, M and N keep their value; A to E are 1 only while held), each giving its value and its complement, and eight LEDs with a 7-segment display;
+- **I/O board**, cabled to rows A–B of the top module in one of two setups, chosen on the I/O board:
+  - **Switches + LEDs** (2 ribbon cables): eight switches (Q, M and N keep their value; A to E are 1 only while held, and Shift+click keeps one held), each giving its value and its complement, and eight LEDs with a 7-segment display;
   - **Keypad + hex display** (3 ribbon cables): a keypad that drives a 16-bit number on pins K15–K0, switches M, N and A to D with LEDs 0–7, and a hex display that reads 16 inputs L15–L0. Q, E and the 7-segment display are not connected (they are greyed out);
   - the hex display shows two lines of four hex digits: the circuit's 16 inputs (with leading zeros; "?" for a digit with an undefined input; an input with nothing on it reads 0), and, after ENTER, what the keypad sends. Press ENTER, type up to four hex digits, and press ENTER again to send them; while you type, the first line keeps the value it had at the first ENTER;
   - switching the setup keeps every wire and part, can be undone, and is saved with the circuit. It is refused if a part sits in a hole the other setup's connectors need.
 - **English and Greek:** the language switch at the top of the page changes all screen text at once, without losing your board. The first visit follows the browser's language; after that WireUp remembers your choice.
-- **Chip cards:** double-click a chip (or select it and press Enter) to see what it does, its pinout with each pin's role, its gates and function table, the live pin levels, and the datasheet it follows. The hex display has its own card.
-- **Connection comments:** after each wire or part you place, move or remove, WireUp says in plain words what it now touches, for example "U1 pin 1 now follows U2 pin 3".
+- **Chip cards:** double-click a chip (or select it and press Enter) to see what it does, its pinout with each pin's role, its gates and its function table where the datasheet has a short one, the live pin levels, and the datasheet it follows. The hex display has its own card.
+- **Connection comments:** after each wire or part you place, move or remove, WireUp says in plain words what it now touches, for example "U1 pin 1 now follows U2 pin 3". They can be turned off with **Explain connections** in the Connections panel.
 - **Mistake checks:** warnings grouped by severity (danger, warning, note): short circuits, chips without power or with their power reversed, outputs on a power line or joined together, floating inputs, overloaded LEDs and outputs, and outputs turned off by a control pin. Mistakes that show in how the circuit is built are reported while the power is still off. Click a warning to outline its parts on the board.
+- **Undo and redo:** every change to the board can be undone with Ctrl+Z and redone with Ctrl+Y or Ctrl+Shift+Z (Cmd on a Mac), or with the Undo and Redo buttons, including clearing the board, loading a circuit and switching the setup. Up to 100 steps; the history starts empty on each visit.
+- **Clock:** relays take a few milliseconds to move, so WireUp keeps a clock. Its time and a Run/Pause button are beside the board; under **Advanced** you can slow it down, step it 1 ms at a time while paused, reset it, and watch a relay's coil current on a graph.
 - **Saving:** your board is saved in the browser as you work; you can also save named circuits, and export them to or import them from a file.
 
 ## How to use it
 
 On your first visit a short guide opens: placing parts, how the breadboard's holes are connected, the power and the I/O board, and where to look when something goes wrong. The **?** button at the top of the page opens it again.
 
-1. Pick a part in the tray and click holes on the breadboard to place it. A wire takes two clicks; a chip takes one, on the hole for its upper-left pin.
-2. Point at a hole to see what it is connected to. Click a part to select it; press Delete to remove it.
-3. Switch the power on with the power supply's switch. LEDs and the displays show what your circuit does. You can keep changing the circuit with the power on; on a real bench, switch the power off first. Press the trainer board's switches and type on its keypad.
+1. Pick a part in the tray and click holes on the breadboard to place it. A wire takes two clicks (Shift+click holes on the way to bend it); a chip takes one, on the hole for its upper-left pin.
+2. Point at a hole to see what it is connected to. Click a part to select it; press Delete to remove it. Ctrl+Z undoes a change.
+3. Switch the power on with the power supply's switch. LEDs and the displays show what your circuit does. You can keep changing the circuit with the power on; on a real bench, switch the power off first. Press the I/O board's switches and type on its keypad.
 4. Read the Warnings and Connections panels to understand what you built.
 
-Click a side panel's title to open or close it; WireUp remembers which are open. A closed Warnings panel still shows how many warnings there are. The clock's speed, 1 ms steps, Reset clock and the relay coil-current graph are under **Advanced**, below the board.
+Click a side panel's title to open or close it; WireUp remembers which are open. A closed Warnings panel still shows how many warnings there are. The clock's time and Run/Pause are in the side column; its speed, 1 ms steps, Reset clock and the relay coil-current graph are under **Advanced**, below the board.
 
 ## Running it locally
 
@@ -56,20 +58,20 @@ The built site in `dist/` uses relative paths, so it can be served from any fold
 ## Known limitations
 
 - **DC only.** The simulator solves voltages and currents at each moment. There are no capacitors, transistors or analog waveforms.
-- **Gates have no delay.** Loops of gates either settle or are reported as never settling, so a ring oscillator made only of gates cannot run. Relays do have delays.
-- **Example values.** These are typical values, not taken from a specific part's datasheet: the LED model (one model for every colour), the relay's coil resistance, pull-in and drop-out currents, delays and footprint, the logic thresholds, the chips' output resistance, the trainer board's output resistance and its inputs' pull-down, the supply's 5 V and its overload limit, and the 220 Ω resistor (the only resistor value).
-- **Undefined inputs.** An input that is floating or between the logic thresholds reads as "undefined", and outputs that depend on it drive nothing; a real CMOS input would read 0 or 1 at random.
-- **Memory.** Latches, flip-flops and the RAM wake up with random contents, and lose them when the power is switched off.
+- **Logic, not timing.** Chips follow the function tables of the datasheets listed under Sources: latches hold, flip-flops load on a rising clock edge, the RAM reads and writes. Real-chip timing is not modelled: there are no propagation delays, setup and hold times or minimum pulse widths. For example, the 74HC4511 and 74HC573 latches and the 74HC574 flip-flops never misread data that changes too close to their latch or clock edge; when data changes at the same moment as the edge, WireUp uses the data from just before. Gates switch instantly too, so loops of gates either settle or are reported as never settling, and a ring oscillator made only of gates cannot run. Relays are the only parts with delays.
+- **Illustrative parts.** The relay, the keypad, the hex display and the I/O board have no datasheet behind them. Their values and behaviour are illustrative examples, not checked against real hardware: the relay's coil resistance, pull-in and drop-out currents, 5 ms and 3 ms delays and footprint; its contacts, which are ideal (no resistance, bounce or current limit); the keypad's typing rules; and the I/O board's output strength and its inputs' pull-down.
+- **Simplified electrical values.** These are typical values, not taken from a specific part's datasheet: the LED model (one model for every colour), the logic thresholds, the chips' output resistance and the current above which an output counts as overloaded, the supply's 5 V and its overload limit, and the 220 Ω resistor (the only resistor value).
+- **Undefined inputs.** An input that is floating or between the logic thresholds reads as "undefined", and outputs that depend on it drive nothing. On a real chip a floating input is unpredictable: the datasheets say inputs must never be left floating.
+- **Memory.** Latches (the 74HC4511's included), flip-flops and the RAM wake up with random contents, and lose them when the power is switched off.
 - **Keypad:** * types E and # types F. Keys pressed before ENTER, and a fifth digit, are ignored.
 - **Connector positions are approximate.** The columns of every connector (Switches + LEDs: switches 3–19, LEDs and display 45–61; Keypad + hex display: keypad 3–18, middle 23–42, hex display 47–62) are not yet checked on a real bench. Parts cannot go in those holes, and saved circuits with parts there are refused.
 - **Mistake checks.** The checks that need no power look only at wires: a short through a pressed switch or a relay contact is found only with the power on. A chip with nothing wired to it is not checked, and floating inputs are reported only for gates whose output is in use.
 - **Connection comments** count only wires and the breadboard's own strips as joining things: resistors, LEDs, switches and relay contacts do not.
 - **Saves stay in this browser**, at this address. There is no account or cloud; use Export to keep a copy. WireUp opens only its own save files.
-- No undo yet.
 
 ## Sources
 
-Pinouts, pin names and behaviour come from these datasheets; each chip card names its own.
+Pinouts, pin names and logic behaviour come from these datasheets; each chip card names its own. The relay, the keypad, the hex display and the I/O board have none (see Known limitations).
 
 | Part | Datasheet |
 |---|---|

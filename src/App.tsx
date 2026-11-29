@@ -73,18 +73,18 @@ export function App() {
     setLangState(l);
   };
 
-  // The board restored from the last visit, with the trainer board attached in its setup.
+  // The board restored from the last visit, with the I/O board attached in its setup.
   const [start] = useState(() => {
     const b = createBreadboard();
     const st = browserStore();
     const boot = bootCircuit(b, st);
-    /** The trainer board now: replaced when the setup changes. */
+    /** The I/O board now: replaced when the setup changes. */
     const bench = { io: attachIoBoard(b, boot.setup) };
     return { board: b, store: st, boot, bench };
   });
   const { board, store, boot, bench } = start;
   const io = bench.io;
-  /** Take the trainer board off and put it back in `setup` (the parts must already fit). */
+  /** Take the I/O board off and put it back in `setup` (the parts must already fit). */
   const reattach = (setup: IoSetup) => {
     bench.io.detach();
     bench.io = attachIoBoard(board, setup);
@@ -218,7 +218,7 @@ export function App() {
       say(msg('app.loaded', { name }));
     },
   });
-  /** Switch the trainer board's cables. Every part stays; refused if a part is in a hole the new connectors need. */
+  /** Switch the I/O board's cables. Every part stays; refused if a part is in a hole the new connectors need. */
   const changeSetup = (setup: IoSetup) => {
     if (setup === io.setup) return;
     const inTheWay = setupHoles(setup).filter((h) => circuit.occupantOf(h)?.kind === 'part');

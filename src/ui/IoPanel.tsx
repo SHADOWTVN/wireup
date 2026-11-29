@@ -1,4 +1,4 @@
-/** The trainer board panel: the cable setup, LEDs, 7-segment display, switches, hex display and keypad; dark without power. */
+/** The I/O board panel: the cable setup, LEDs, 7-segment display, switches, hex display and keypad; dark without power. */
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { connectedSwitches, display, IO_SETUPS, MEMORY_SWITCHES, setupConnects, SWITCHES, type IoSetup, type SwitchName, type SwitchValues } from '../board/ioboard';
 import { hexDigits, hexScreen } from '../board/hexDisplay';
@@ -15,7 +15,7 @@ export interface IoPanelProps {
   onPress(name: SwitchName): void;
   onRelease(): void;
   onToggleHold(name: SwitchName): void;
-  /** How the trainer board is cabled, and a request to change it. */
+  /** How the I/O board is cabled, and a request to change it. */
   setup: IoSetup;
   onSetup(setup: IoSetup): void;
   keypad: KeypadState;

@@ -95,7 +95,7 @@ export const SAMPLES: Record<string, object[]> = {
   'warning.supply-overcurrent': [{ limitA: 3 }],
   'warning.relay-weak-drive': [{ signal: 'A', mA: 40, needMA: 75 }, { mA: 40, needMA: 75 }],
   'warning.chip-power-reversed': both({ chip: 'U1', number: '74HC08', vcc: '14', gnd: '7' }),
-  'warning.chip-power-missing': [...both({ chip: 'U1', number: '74HC32', missing: 'gnd', vcc: '14', gnd: '7' }), { chip: 'U2', number: '74HC04', missing: 'vcc', vcc: '14', gnd: '7', off: false }, { chip: 'U1', number: '74HC86', missing: 'both', vcc: '14', gnd: '7', off: false }],
+  'warning.chip-power-missing': [...both({ chip: 'U1', number: '74HC32', missing: 'gnd', vcc: '14', gnd: '7' }), { chip: 'U2', number: '74HC04', missing: 'vcc', vcc: '14', gnd: '7', off: false }, ...both({ chip: 'U1', number: '74HC86', missing: 'both', vcc: '14', gnd: '7' })],
   'warning.chip-no-power': [{ chip: 'U1', number: '74HC08', vcc: '14', gnd: '7' }],
   'warning.input-floating': [...both({ target: pinT(U1, 'ic7408', '2'), alone: true }), { target: pinT(U1, 'ic7408', '2'), alone: false, off: false }, { target: U2a0, alone: true, off: false }],
   'warning.chip-input-undefined': [{ chip: 'U1', number: '74HC32', pin: '2' }],

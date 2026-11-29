@@ -1,4 +1,5 @@
 /** The part inspector: what the selected part is, where its pins are, what it is doing. */
+import { chipStateText } from './chipState';
 import { Fold } from './Fold';
 import type { Circuit } from '../circuit/circuit';
 import { getType, type Part } from '../components/catalog';
@@ -33,12 +34,7 @@ export function Inspector({ part, circuit, result, onMove, onRemove, onToggleHol
     else if (st?.energized) state = t('insp.relayOn', { mA: st.coilCurrentA * 1000 });
     else state = t('insp.relayReleased', { mA: st && st.coilCurrentA > 0.0005 ? st.coilCurrentA * 1000 : null });
   } else if (def.chip) {
-    const st = result.chips[part.id];
-    const { vcc, gnd } = def.chip.power;
-    if (!powered) state = t('insp.chipOff');
-    else if (st?.power === 'ok') state = t('insp.chipOk', { vcc, gnd });
-    else if (st?.power === 'reversed') state = t('insp.chipReversed');
-    else state = t('insp.chipNoPower', { chip: partLabel(part, circuit), number: def.chip.number, vcc, gnd });
+    state = chipStateText(part, circuit, result);
   } else if (part.type === 'led' && powered) {
     const s = result.element(part.id) as LedState | undefined;
     if (s) state = s.state === 'overloaded' ? t('insp.ledOverloaded', { mA: s.currentA * 1000 }) : s.state === 'lit' ? t('insp.ledLit', { mA: s.currentA * 1000 }) : t(s.reverseBiased ? 'insp.ledReversed' : 'insp.ledOff');

@@ -5,6 +5,7 @@
 import { ALL_ZERO, display, IO_BOARD_ID, ioOutputLevel, ioSignalInfo, type IoBoard, type SwitchValues } from '../board/ioboard';
 import type { Circuit, NetlistOptions } from '../circuit/circuit';
 import { chipBlocks, getType, type BlockMemory, type ChipBlock, type ChipInfo, type Level, type OutputDrive, type Part, type RelayInfo } from '../components/catalog';
+import { inUse } from '../circuit/inUse';
 import { solve, type SimResult, type SimWarning } from './engine';
 import type { Netlist, ResistorElement } from './netlist';
 
@@ -120,6 +121,8 @@ export interface BenchResult extends SimResult {
   /** Engine warnings and bench warnings together. */
   allWarnings: (SimWarning | BenchWarning)[];
   chips: Record<string, ChipState>;
+  /** Chips with something wired to any of their pins, by id (see circuit/inUse). */
+  chipsInUse: Record<string, boolean>;
   /** False if the chips and relays never settled. */
   settled: boolean;
   relays: Record<string, RelayState>;
@@ -203,18 +206,6 @@ function findStuckGate(
     }
   }
   return null;
-}
-
-/** How many part pins sit in each electrical node of the breadboard. */
-function pinsPerNode(circuit: Circuit): Map<string, number> {
-  const count = new Map<string, number>();
-  for (const part of circuit.getParts()) {
-    for (const hole of Object.values(part.pins)) {
-      const node = circuit.breadboard.nodeOfHole(hole) as string;
-      count.set(node, (count.get(node) ?? 0) + 1);
-    }
-  }
-  return count;
 }
 
 export function simulateBench(circuit: Circuit, benchOptions: BenchOptions): BenchResult {
@@ -343,20 +334,16 @@ export function simulateBench(circuit: Circuit, benchOptions: BenchOptions): Ben
     }
   }
 
+  const used = inUse(circuit.breadboard, circuit.getParts(), io);
+  const chipsInUse = Object.fromEntries(chips.map((c) => [c.id, used.part(c)]));
   if (result.supply.status === 'on') {
-    const board = circuit.breadboard;
-    const used = pinsPerNode(circuit);
-    // A pin "is connected" if something besides itself sits in its group of five.
-    // The I/O board's signals count as something sitting in their column.
-    for (const s of io?.signals ?? []) used.set(s.node, (used.get(s.node) ?? 0) + 1);
-    const connected = (hole: string) => (used.get(board.nodeOfHole(hole) as string) ?? 0) > 1;
 
     for (const c of chips) {
       const info = getType(c.type).chip as ChipInfo;
       const st = states[c.id];
       const chip = chipLabel(circuit, c);
       const number = info.number;
-      if (!getType(c.type).pins.some((pin) => connected(c.pins[pin]))) continue; // nothing wired to it yet
+      if (!used.part(c)) continue; // nothing wired to it yet
       if (st.power === 'reversed') {
         warnings.push({ code: 'chip-power-reversed', partId: c.id, chip, number, vcc: info.power.vcc, gnd: info.power.gnd });
       } else if (st.power !== 'ok') {
@@ -365,7 +352,7 @@ export function simulateBench(circuit: Circuit, benchOptions: BenchOptions): Ben
         // A pin shared by several blocks (a latch chip's load or enable) is reported once.
         const reported = new Set<string>();
         for (const block of chipBlocks(info)) {
-          if (!block.outputs.some((pin) => connected(c.pins[pin]))) continue; // unused gate or block
+          if (!block.outputs.some((pin) => used.pin(c, pin))) continue; // unused gate or block
           for (const pin of listenedInputs(block, st)) {
             if (st.inputs[pin] === 'X' && !reported.has(pin)) {
               reported.add(pin);
@@ -401,10 +388,10 @@ export function simulateBench(circuit: Circuit, benchOptions: BenchOptions): Ben
       const st = states[c.id];
       for (const block of chipBlocks(getType(c.type).chip as ChipInfo)) {
         for (const pin of block.outputs) {
-          if (!connected(c.pins[pin])) continue;
+          if (!used.pin(c, pin)) continue;
           const drive = st?.power === 'ok' ? st.outputs[pin] : 'Z';
           const label = chipLabel(circuit, c);
-          outs.push({ node: board.nodeOfHole(c.pins[pin]) as string, driver: { kind: 'chip', chip: label, pin, partId: c.id }, owner: c.id, level: drive === 'Z' ? null : drive });
+          outs.push({ node: circuit.breadboard.nodeOfHole(c.pins[pin]) as string, driver: { kind: 'chip', chip: label, pin, partId: c.id }, owner: c.id, level: drive === 'Z' ? null : drive });
         }
       }
     }
@@ -424,7 +411,7 @@ export function simulateBench(circuit: Circuit, benchOptions: BenchOptions): Ben
       if (st?.power !== 'ok') continue;
       const info = getType(c.type).chip as ChipInfo;
       const roles = getType(c.type).pinRoles;
-      if (!chipBlocks(info).some((b) => b.outputs.some((pin) => connected(c.pins[pin])))) continue;
+      if (!chipBlocks(info).some((b) => b.outputs.some((pin) => used.pin(c, pin)))) continue;
       const chip = chipLabel(circuit, c);
       for (const [pin, role] of Object.entries(roles)) {
         if (role.role !== 'control') continue;
@@ -459,5 +446,5 @@ export function simulateBench(circuit: Circuit, benchOptions: BenchOptions): Ben
     }
   }
 
-  return { ...result, allWarnings: [...result.warnings, ...warnings], chips: states, settled, io: reading, relays, logic: logicOutputs, memory };
+  return { ...result, allWarnings: [...result.warnings, ...warnings], chips: states, chipsInUse, settled, io: reading, relays, logic: logicOutputs, memory };
 }

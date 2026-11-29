@@ -1,4 +1,4 @@
-/** The trainer board's switches and keypad (src/board/keypad.ts). */
+/** The I/O board's switches and keypad (src/board/keypad.ts). */
 import { useMemo, useReducer, useState } from 'react';
 import { ALL_ZERO, MOMENTARY_SWITCHES, type SwitchName, type SwitchValues } from '../../board/ioboard';
 import { hex4, KEYPAD_START, keypadReducer, type KeypadAction, type KeypadState } from '../../board/keypad';

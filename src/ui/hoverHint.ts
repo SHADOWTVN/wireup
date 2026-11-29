@@ -2,7 +2,7 @@
 import { getType, type ComponentType, type Part } from '../components/catalog';
 import { t } from '../i18n';
 
-/** What the pointer rests on: a placed part, or the trainer board's hex display. */
+/** What the pointer rests on: a placed part, or the I/O board's hex display. */
 export type HintTarget = { kind: 'part'; type: ComponentType } | { kind: 'hex' };
 
 /** Only things that open a card (chips, the hex display), and never while placing, moving, dragging or with a card open. */

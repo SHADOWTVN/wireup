@@ -643,7 +643,7 @@ export const en = {
   'storage.position-damaged': (p: { name: string; index: number }) => `Part ${p.index} of “${p.name}” has a damaged position.`,
   'storage.settings-damaged': (p: { name: string; index: number }) => `Part ${p.index} of “${p.name}” has damaged settings.`,
   'storage.cannot-place': (p: Extract<StorageProblem, { code: 'cannot-place' }>, f: Fmt) => `“${p.name}” cannot be placed on the board: ${f.placement(p.problem)}`,
-  'storage.setup-unknown': (p: Extract<StorageProblem, { code: 'setup-unknown' }>) => `“${p.name}” is for a trainer-board setup this version does not know (${p.setup}).`,
+  'storage.setup-unknown': (p: Extract<StorageProblem, { code: 'setup-unknown' }>) => `“${p.name}” is for an I/O board setup this version does not know (${p.setup}).`,
   'storage.read-refused': (p: { detail: string }) => `The browser does not allow reading saved circuits here. (${p.detail})`,
   'storage.list-damaged': 'The list of saved circuits is damaged and cannot be read.',
   'storage.write-refused': (p: { detail: string }) => `The browser refused to save. Its storage may be full, or turned off for this page. (${p.detail})`,

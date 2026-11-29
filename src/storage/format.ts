@@ -14,7 +14,7 @@ export interface SavedCircuit {
   /** When it was saved, as an ISO date-time. */
   savedAt: string;
   parts: PartSpec[];
-  /** How the trainer board is cabled; saves without it are 2 cables. */
+  /** How the I/O board is cabled; saves without it are 2 cables. */
   setup?: IoSetup;
 }
 
@@ -95,7 +95,7 @@ export function parseSave(raw: unknown, board: Breadboard): Parsed<SavedCircuit>
     parts.push(spec);
   }
 
-  // Try it on a scratch board with the trainer board attached in the save's setup, as in the app:
+  // Try it on a scratch board with the I/O board attached in the save's setup, as in the app:
   // every part must fit, without touching the real board.
   const scratchBoard = createBreadboard(board.config);
   attachIoBoard(scratchBoard, setup as IoSetup);
@@ -120,7 +120,7 @@ export function parseSave(raw: unknown, board: Breadboard): Parsed<SavedCircuit>
   };
 }
 
-/** Replace the board's parts with a checked save (the caller sets up the trainer board). All or nothing. */
+/** Replace the board's parts with a checked save (the caller sets up the I/O board). All or nothing. */
 export function applySave(save: SavedCircuit, circuit: Circuit): Parsed<null> {
   const checked = parseSave(save, circuit.breadboard);
   if (!checked.ok) return checked;

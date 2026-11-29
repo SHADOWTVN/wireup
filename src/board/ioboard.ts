@@ -1,5 +1,5 @@
 /**
- * The trainer board's connectors, in rows A-B of module 1, in one of two setups (see CONNECTOR_TABLE):
+ * The I/O board's connectors, in rows A-B of module 1, in one of two setups (see CONNECTOR_TABLE):
  * 2 cables bring the switches and the LEDs with the 7-segment display; 3 cables bring the keypad
  * (K15...K0), six switches with LEDs 0-7, and the hex display (L15...L0). Outputs are 5 V or 0 V
  * behind a small resistance; every input (LED, segment, hex display bit) has a weak pull-down.
@@ -31,7 +31,7 @@ export const MIDDLE_CONNECTOR: readonly string[] = ['M', "M'", 'N', "N'", 'A', "
 /** Hex display connector (3 cables), left to right: bit 15 (most significant) to bit 0. */
 export const HEX_CONNECTOR: readonly string[] = Array.from({ length: 16 }, (_, k) => `L${15 - k}`);
 
-/** How the trainer board is cabled to the breadboard. */
+/** How the I/O board is cabled to the breadboard. */
 export type IoSetup = 'two-cables' | 'three-cables';
 export const IO_SETUPS: readonly IoSetup[] = ['two-cables', 'three-cables'];
 export const DEFAULT_SETUP: IoSetup = 'two-cables';
@@ -81,14 +81,14 @@ export function setupContents(setup: IoSetup): SetupContents {
   };
 }
 
-/** Which parts of the trainer board a setup connects. */
+/** Which parts of the I/O board a setup connects. */
 export const setupConnects = (setup: IoSetup) => ({
   segments: setup === 'two-cables',
   keypad: setup === 'three-cables',
   hexDisplay: setup === 'three-cables',
 });
 
-/** What a trainer-board signal is, as data: the UI turns it into words. */
+/** What an I/O board signal is, as data: the UI turns it into words. */
 export type IoSignalInfo =
   | { what: 'switch'; name: string; inverted: boolean }
   | { what: 'led'; name: string }
@@ -121,7 +121,7 @@ export const IO_ELECTRICAL = {
   pullDownOhms: 10000,
 };
 
-/** The part id used for the trainer board's outputs in warnings. */
+/** The part id used for the I/O board's outputs in warnings. */
 export const IO_BOARD_ID = 'io-board';
 
 export interface IoSignal {
@@ -170,13 +170,13 @@ export function setupHoles(setup: IoSetup): string[] {
   return CONNECTOR_TABLE[setup].flatMap((c) => c.list.flatMap((_, i) => rows.map((row) => `M${module}.${row}${c.firstCol + i}`)));
 }
 
-/** Whether a signal comes from the trainer board to your circuit ('out') or goes to the board ('in'). */
+/** Whether a signal comes from the I/O board to your circuit ('out') or goes to the board ('in'). */
 const kindOf = (name: string): IoSignal['kind'] => {
   const what = ioSignalInfo(name).what;
   return what === 'switch' || what === 'keypad' ? 'out' : 'in';
 };
 
-/** Put the trainer board's connectors for `setup` on the breadboard. Their holes become taken. */
+/** Put the I/O board's connectors for `setup` on the breadboard. Their holes become taken. */
 export function attachIoBoard(board: Breadboard, setup: IoSetup = DEFAULT_SETUP): IoBoard {
   const placement = IO_PLACEMENT;
   const rows = placement.rows;

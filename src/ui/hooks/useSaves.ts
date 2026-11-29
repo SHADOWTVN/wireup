@@ -25,7 +25,7 @@ export interface SavesOptions {
   circuit: Circuit;
   /** Changes whenever the circuit changes. */
   version: number;
-  /** The trainer board's setup now, saved with the circuit. */
+  /** The I/O board's setup now, saved with the circuit. */
   setup: IoSetup;
   say(text: Text, warn?: boolean): void;
   /** Called with a checked save once the user confirms loading it. */

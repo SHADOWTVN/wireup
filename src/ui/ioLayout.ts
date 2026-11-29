@@ -1,4 +1,4 @@
-/** Where the trainer board's connectors and ribbon cables are drawn on the breadboard. Pure geometry. */
+/** Where the I/O board's connectors and ribbon cables are drawn on the breadboard. Pure geometry. */
 import type { IoBoard } from '../board/ioboard';
 import type { Layout } from './layout';
 

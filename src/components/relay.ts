@@ -1,7 +1,7 @@
 /**
  * The relay: a coil and two changeover switches, isolated from the coil; current may flow either way.
  * Example values (not from a datasheet): coil 50 ohms, pulls in at 75 mA, drops out at 10 mA; the
- * footprint and the delays (sim/timing.ts) too. A trainer board output (50 ohms) cannot pull it in.
+ * footprint and the delays (sim/timing.ts) too. An I/O board output (50 ohms) cannot pull it in.
  */
 import type { ComponentDef, RelayInfo } from './types';
 

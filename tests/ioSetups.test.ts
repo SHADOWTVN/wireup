@@ -1,4 +1,4 @@
-/** The trainer board's two cable setups: connectors, comments, warnings, hover text, saves and undo. */
+/** The I/O board's two cable setups: connectors, comments, warnings, hover text, saves and undo. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { attachIoBoard, CONNECTOR_TABLE, connectedSwitches, setupConnects, setupContents, setupHoles, type IoBoard, type IoSetup } from '../src/board/ioboard';
 import type { Circuit } from '../src/circuit/circuit';
@@ -234,7 +234,7 @@ describe('saves', () => {
     const r = parseSave({ ...makeSave(freshCircuit(), 'X'), setup: 'four-cables' }, freshCircuit().breadboard);
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      expect(render({ key: `storage.${r.error.code}`, params: r.error } as never, 'en')).toBe('“X” is for a trainer-board setup this version does not know (four-cables).');
+      expect(render({ key: `storage.${r.error.code}`, params: r.error } as never, 'en')).toBe('“X” is for an I/O board setup this version does not know (four-cables).');
       expect(render({ key: `storage.${r.error.code}`, params: r.error } as never, 'el')).toContain('\u03C3\u03C5\u03BD\u03B4\u03B5\u03C3\u03BC\u03BF\u03BB\u03BF\u03B3\u03AF\u03B1');
     }
   });

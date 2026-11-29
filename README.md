@@ -26,7 +26,7 @@ On your first visit a short guide opens: placing parts, how the breadboard's hol
 
 1. Pick a part in the tray and click holes on the breadboard to place it. A wire takes two clicks; a chip takes one, on the hole for its upper-left pin.
 2. Point at a hole to see what it is connected to. Click a part to select it; press Delete to remove it.
-3. Switch the power on with the power supply's switch. LEDs and the displays show what your circuit does; press the trainer board's switches and type on its keypad.
+3. Switch the power on with the power supply's switch. LEDs and the displays show what your circuit does. You can keep changing the circuit with the power on; on a real bench, switch the power off first. Press the trainer board's switches and type on its keypad.
 4. Read the Warnings and Connections panels to understand what you built.
 
 Click a side panel's title to open or close it; WireUp remembers which are open. A closed Warnings panel still shows how many warnings there are. The clock's speed, 1 ms steps, Reset clock and the relay coil-current graph are under **Advanced**, below the board.

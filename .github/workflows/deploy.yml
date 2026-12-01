@@ -39,9 +39,13 @@ jobs:
       - name: Build
         run: npm run build
 
-      # After the build, so the content scan also checks dist/ (it skips dist/ when there is none).
+      # After the build, so the content scan also checks dist/ (in a trusted run a missing dist/ fails).
+      # The private identifier list is passed to this step only.
       - name: Test
         run: npm test
+        env:
+          WIREUP_SCAN_CONTEXT: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'fork' || 'trusted' }}
+          WIREUP_SCAN_PATTERNS: ${{ secrets.WIREUP_SCAN_PATTERNS }}
 
       - name: Configure Pages
         uses: actions/configure-pages@v6

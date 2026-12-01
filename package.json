@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "scan:dist": "vitest run tests/scan.test.ts"
+    "scan:dist": "vitest run tests/scan.test.ts",
+    "scan:private": "WIREUP_SCAN_REQUIRED=1 vitest run tests/scan.test.ts -t \"private identifier scan of\""
   },
   "dependencies": {
     "react": "~19.2.5",

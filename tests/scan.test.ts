@@ -14,10 +14,6 @@ const GREEK_FILE = join('src', 'i18n', 'el.ts');
 
 /** Words and patterns that must never appear (case-insensitive). */
 const BANNED: { name: string; re: RegExp }[] = [
-  { name: j('HY', '120'), re: new RegExp(j('hy', '-?', '120'), 'i') },
-  { name: j('Cre', 'te'), re: new RegExp(j('cre', 'te'), 'i') },
-  { name: j('u', 'oc'), re: new RegExp(j('\\b', 'u', 'oc', '\\b'), 'i') },
-  { name: j('c', 'sd'), re: new RegExp(j('\\b', 'c', 'sd', '\\b'), 'i') },
   { name: j('P', 'DF'), re: new RegExp(j('p', 'df'), 'i') },
   { name: j('"La', 'b " + digit'), re: new RegExp(j('\\bla', 'b\\s+\\d'), 'i') },
   { name: j('"Ex', 'p" + digit'), re: new RegExp(j('\\bex', 'p\\.?\\s?\\d'), 'i') },
@@ -34,16 +30,7 @@ const BANNED: { name: string; re: RegExp }[] = [
   { name: j('Univ', 'ersity'), re: new RegExp(j('univ', 'ersit'), 'i') },
   { name: j('gener', 'ated'), re: new RegExp(j('gener', 'ated'), 'i') },
   { name: j('A', 'I'), re: new RegExp(j('\\bA', 'I\\b')) },
-  // Picture numbers that must not appear.
-  ...[j('45', '07'), j('45', '23'), j('45', '24')].map((n) => ({ name: `picture number ${n}`, re: new RegExp(`(?<![0-9])${n}(?![0-9])`) })),
-  // Initials printed on the lab's own board.
-  { name: j('M', 'K, G', 'K'), re: new RegExp(j('\\bM', 'K\\s*,\\s*G', 'K\\b')) },
-  { name: j('G', 'K, M', 'L'), re: new RegExp(j('\\bG', 'K\\s*,\\s*M', 'L\\b')) },
-  // Example numbers from the lab's keypad and LCD pages: none may appear.
-  ...[j('0A', '40'), j('FF', '01'), j('78', '01'), j('78', '9A'), j('0E', '00'), j('86', '00')].map((n) => ({ name: `example number ${n}`, re: new RegExp(`(?<![0-9A-Za-z])${n}(?![0-9A-Za-z])`, 'i') })),
-  // The same course words in Greek (they also apply to el.ts and dist/).
-  { name: 'Greek course code', re: new RegExp('\u03B7\u03C5\\s?-?\\s?120', 'iu') },
-  { name: j('Greek: Cre', 'te'), re: new RegExp('\u03BA\u03C1[\u03B7\u03AE]\u03C4', 'iu') },
+  // The same words in Greek (they also apply to el.ts and dist/).
   { name: j('Greek: univ', 'ersity'), re: new RegExp('\u03C0\u03B1\u03BD\u03B5\u03C0\u03B9\u03C3\u03C4[\u03B7\u03AE]\u03BC', 'iu') },
   { name: j('Greek: hand', 'out'), re: new RegExp('\u03C6\u03C5\u03BB\u03BB[\u03B1\u03AC]\u03B4', 'iu') },
   { name: j('Greek: experi', 'ment'), re: new RegExp('\u03C0\u03B5[\u03B9\u03AF]\u03C1\u03B1\u03BC', 'iu') },
@@ -109,6 +96,72 @@ const sourceFiles = () => [
   ...ROOT_FILES.map((f) => join(ROOT, f)).filter((f) => existsSync(f)),
 ];
 
+/**
+ * A second list of identifiers that must not appear (a course code, abbreviations of a place and an institution,
+ * picture numbers, initials printed on a board, example numbers) is kept out of this public file. It is
+ * one line of JSON, [{ "re": "...", "flags": "..." }, ...], read from WIREUP_SCAN_PATTERNS (in CI) or from
+ * scan-private.json at the project root (locally; not in Git). Messages never quote it, nor what it matched.
+ */
+const PRIVATE_FILE = join(ROOT, 'scan-private.json');
+/** "trusted" or "fork", set by the workflow; absent means a local run. */
+const CONTEXT = process.env.WIREUP_SCAN_CONTEXT || undefined;
+
+type PrivatePlan = { action: 'run'; patterns: RegExp[] } | { action: 'skip' | 'fail'; reason: string };
+
+/** The list's patterns. Throws on anything invalid, with a message that does not quote the list. */
+function parsePatterns(text: string): RegExp[] {
+  let list: unknown;
+  try {
+    list = JSON.parse(text);
+  } catch {
+    throw new Error('identifier list is not valid JSON');
+  }
+  if (!Array.isArray(list) || list.length === 0) throw new Error('identifier list must be a non-empty array');
+  return list.map((entry, i) => {
+    const { re, flags = '' } = (entry ?? {}) as { re?: unknown; flags?: unknown };
+    try {
+      if (typeof re !== 'string' || typeof flags !== 'string') throw new Error();
+      return new RegExp(re, flags);
+    } catch {
+      throw new Error(`identifier pattern ${i + 1} is not valid`);
+    }
+  });
+}
+
+/**
+ * Whether the private scan runs, is skipped or fails, from the context and the list's text (null when
+ * there is none). `required` (npm run scan:private) fails without a list in any context.
+ */
+function privatePlan(context: string | undefined, text: string | null, required = false): PrivatePlan {
+  if (context !== undefined && context !== 'trusted' && context !== 'fork') return { action: 'fail', reason: 'WIREUP_SCAN_CONTEXT must be trusted or fork' };
+  if (!text) {
+    if (required || context === 'trusted') return { action: 'fail', reason: 'identifier list not configured' };
+    return { action: 'skip', reason: context === 'fork' ? 'identifier list not available to forks' : 'identifier list not found (no scan-private.json)' };
+  }
+  try {
+    return { action: 'run', patterns: parsePatterns(text) };
+  } catch (e) {
+    return { action: 'fail', reason: (e as Error).message };
+  }
+}
+
+/** Private matches in one file, as "pattern N: file:line" only: never the pattern or the text it matched. */
+function privateHits(rel: string, text: string, patterns: RegExp[]): string[] {
+  const hits: string[] = [];
+  text.split('\n').forEach((line, i) => {
+    patterns.forEach((re, k) => {
+      if (line.search(re) >= 0) hits.push(`pattern ${k + 1}: ${rel}:${i + 1}`);
+    });
+  });
+  return hits;
+}
+
+const PLAN = privatePlan(CONTEXT, process.env.WIREUP_SCAN_PATTERNS || (existsSync(PRIVATE_FILE) ? readFileSync(PRIVATE_FILE, 'utf8') : null), process.env.WIREUP_SCAN_REQUIRED === '1');
+/** dist/ checks may skip without a build only locally or in a fork: in a trusted run the build comes first. */
+const HAS_DIST = existsSync(join(ROOT, 'dist'));
+const SKIP_DIST = !HAS_DIST && CONTEXT !== 'trusted';
+const NO_DIST = SKIP_DIST ? ' (skipped: no dist/ build)' : '';
+
 describe('content scan', () => {
   it('finds no banned words in the source, tests, page, package and README; Greek letters only in el.ts', () => {
     for (const f of ['index.html', 'package.json', 'README.md', GREEK_FILE]) expect(existsSync(join(ROOT, f)), f).toBe(true);
@@ -140,13 +193,13 @@ describe('content scan', () => {
 
   it('catches each banned word (the scanner itself works)', () => {
     const samples = [
-      j('HY', '120'), j('Cre', 'te'), j('see ', 'u', 'oc', '.gr'), j('c', 'sd'), j('P', 'DF'), j('La', 'b 3'), j('Ex', 'p 2.1'), j('hand', 'out'),
+      j('P', 'DF'), j('La', 'b 3'), j('Ex', 'p 2.1'), j('hand', 'out'),
       j('pho', 'tos'), j('up', 'gra', 'ded'), j('reference ', 'build'), j('solu', 'tion'), j('experi', 'ments'), j('Clau', 'de'), j('Anthro', 'pic'),
-      j('Co-Auth', 'ored-By'), j('Univ', 'ersity of'), j('gener', 'ated by'), j('built with A', 'I'), j('IMG_45', '23'),
-      '\u0397\u03A5120', '\u039A\u03C1\u03AE\u03C4\u03B7', '\u03BB\u03CD\u03C3\u03B7', '\u03C0\u03B5\u03AF\u03C1\u03B1\u03BC\u03B1', '\u03A0\u03B1\u03BD\u03B5\u03C0\u03B9\u03C3\u03C4\u03AE\u03BC\u03B9\u03BF',
+      j('Co-Auth', 'ored-By'), j('Univ', 'ersity of'), j('gener', 'ated by'), j('built with A', 'I'),
+      '\u03BB\u03CD\u03C3\u03B7', '\u03C0\u03B5\u03AF\u03C1\u03B1\u03BC\u03B1', '\u03A0\u03B1\u03BD\u03B5\u03C0\u03B9\u03C3\u03C4\u03AE\u03BC\u03B9\u03BF',
     ];
     for (const s of samples) expect(BANNED.some(({ re }) => re.test(s)), s).toBe(true);
-    for (const ok of ['220 \u03A9', '10 \u03BCs', 'label 3', 'expect(2)', 'phone', '\u03B4\u03B9\u03AC\u03BB\u03C5\u03C3\u03B7', 'maintain', 'said', '14523']) expect(BANNED.some(({ re }) => re.test(ok)), ok).toBe(false);
+    for (const ok of ['220 \u03A9', '10 \u03BCs', 'label 3', 'expect(2)', 'phone', '\u03B4\u03B9\u03AC\u03BB\u03C5\u03C3\u03B7', 'maintain', 'said']) expect(BANNED.some(({ re }) => re.test(ok)), ok).toBe(false);
     expect(GREEK_LETTER.re.test('\u03B1')).toBe(true);
     expect(GREEK_LETTER.re.test('220 \u03A9, 10 \u03BCs')).toBe(false);
   });
@@ -158,11 +211,13 @@ describe('content scan', () => {
     expect(others.filter((f) => !isBinary(f) && GREEK_LETTER.re.test(readFileSync(f, 'utf8'))).map((f) => relative(ROOT, f))).toEqual([]);
   });
 
-  it.runIf(existsSync(join(ROOT, 'dist')))('finds no banned words in the build (dist/); Greek letters are expected there', () => {
+  it.skipIf(SKIP_DIST)(`finds no banned words in the build (dist/); Greek letters are expected there${NO_DIST}`, () => {
+    expect(HAS_DIST, 'dist/ is missing: the build must run before the tests').toBe(true);
     expect(scan(filesUnder(join(ROOT, 'dist')), () => true)).toEqual([]);
   });
 
-  it.runIf(existsSync(join(ROOT, 'dist')))('publishes no source maps', () => {
+  it.skipIf(SKIP_DIST)(`publishes no source maps${NO_DIST}`, () => {
+    expect(HAS_DIST, 'dist/ is missing: the build must run before the tests').toBe(true);
     expect(filesUnder(join(ROOT, 'dist')).filter((f) => f.endsWith('.map'))).toEqual([]);
     for (const f of filesUnder(join(ROOT, 'dist')).filter((x) => x.endsWith('.js') || x.endsWith('.css'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/sourceMappingURL/);
   });
@@ -174,3 +229,41 @@ describe('content scan', () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe('private identifier scan', () => {
+  it.skipIf(PLAN.action === 'skip')(`private identifier scan of the source, tests and dist/${PLAN.action === 'skip' ? ` (skipped: ${PLAN.reason})` : ''}`, () => {
+    if (PLAN.action === 'fail') throw new Error(PLAN.reason);
+    if (PLAN.action !== 'run') return;
+    const files = [...sourceFiles(), ...filesUnder(join(ROOT, 'dist'))].filter((f) => !isBinary(f));
+    expect(files.flatMap((f) => privateHits(relative(ROOT, f).split(sep).join('/'), readFileSync(f, 'utf8'), PLAN.patterns))).toEqual([]);
+  });
+
+  it('decides from the context and the list: trusted without a list fails, a fork or a local run skips, an invalid list always fails', () => {
+    const list = JSON.stringify([{ re: 'zebra', flags: 'i' }]);
+    expect(privatePlan('trusted', null)).toEqual({ action: 'fail', reason: 'identifier list not configured' });
+    expect(privatePlan('fork', null)).toEqual({ action: 'skip', reason: 'identifier list not available to forks' });
+    expect(privatePlan(undefined, null)).toEqual({ action: 'skip', reason: 'identifier list not found (no scan-private.json)' });
+    for (const context of ['trusted', 'fork', undefined]) {
+      expect(privatePlan(context, 'not json'), String(context)).toEqual({ action: 'fail', reason: 'identifier list is not valid JSON' });
+      expect(privatePlan(context, '[{"re":"ok"},{"re":"("}]'), String(context)).toEqual({ action: 'fail', reason: 'identifier pattern 2 is not valid' });
+      expect(privatePlan(context, '[]'), String(context)).toEqual({ action: 'fail', reason: 'identifier list must be a non-empty array' });
+      const run = privatePlan(context, list);
+      expect(run.action === 'run' && run.patterns.map(String), String(context)).toEqual(['/zebra/i']);
+    }
+    expect(privatePlan('other', list).action).toBe('fail');
+  });
+
+  it('npm run scan:private never skips: without a list it fails in every context', () => {
+    for (const context of ['trusted', 'fork', undefined]) expect(privatePlan(context, null, true), String(context)).toEqual({ action: 'fail', reason: 'identifier list not configured' });
+  });
+
+  it('failures name the pattern number, file and line only, never the pattern or the matched text', () => {
+    const hits = privateHits('src/x.ts', 'fine\nthe Zebra Crossing here\nfine', [/nothing/, /zebra crossing/i]);
+    expect(hits).toEqual(['pattern 2: src/x.ts:2']);
+    expect(hits.join(' ')).not.toMatch(/zebra|crossing/i);
+    const broken = privatePlan(undefined, '{"re": "secret-word"');
+    expect(broken.action).toBe('fail');
+    expect(broken.action === 'fail' ? broken.reason : '').not.toMatch(/secret/);
+  });
+});
+

@@ -123,6 +123,8 @@ export const SAMPLES: Record<string, object[]> = {
   'io.setupChanged': [{ setup: 'two-cables' }, { setup: 'three-cables' }],
   'io.setupBlocked': [{ setup: 'three-cables', holes: ['M1.A30'], more: 0 }, { setup: 'three-cables', holes: ['M1.A30', 'M1.B30', 'M1.A31', 'M1.B31'], more: 2 }, { setup: 'two-cables', holes: ['M1.A19'], more: 0 }],
   'hex.role': [{ bit: 15 }, { bit: 7 }, { bit: 0 }],
+  'rcard.fact.coil': [{ pullIn: 75, dropOut: 10 }, { pullIn: 37.5, dropOut: 2.5 }],
+  'rcard.fact.delay': [{ pullIn: 5, dropOut: 3 }],
   'hole.hex': [{ bit: 15 }, { bit: 0 }],
   'storage.setup-unknown': [{ code: 'setup-unknown', name: '\u039A\u03CD\u03BA\u03BB\u03C9\u03BC\u03B1 2', setup: 'v9' }],  'io.keyAria': [{ key: '7', types: '7' }, { key: '*', types: 'E' }],
   'kp.sent': [{ value: '3C51' }],

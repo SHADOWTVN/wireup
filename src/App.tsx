@@ -11,6 +11,7 @@ import { snapshot } from './explain/commentary';
 import { commentMsg, EL_NAME, EN_NAME, getLang, loadLang, msg, saveLang, setLang, t, type Lang, type Text } from './i18n';
 import { Board, type Preview } from './ui/Board';
 import { ChipCard } from './ui/ChipCard';
+import { RelayCard } from './ui/RelayCard';
 import { Guide } from './ui/Guide';
 import { guideSeen, markGuideSeen } from './ui/guide';
 import { HexCard } from './ui/HexCard';
@@ -419,7 +420,7 @@ export function App() {
                 const part = id ? circuit.getPart(id) : undefined;
                 hintMove(e, part ? part.id : null, part ? { kind: 'part', type: part.type } : null);
               }}
-              onDoubleClickChip={(id) => {
+              onDoubleClickCard={(id) => {
                 editor.setSelectedId(id);
                 setCardId(id);
               }}
@@ -510,7 +511,8 @@ export function App() {
           />
           <PartsList circuit={circuit} result={result} selectedId={editor.selectedId} onSelect={editor.setSelectedId} fold={fold('parts')} />
         </aside>
-      {cardPart && <ChipCard part={cardPart} circuit={circuit} result={result} onClose={closeCard} />}
+      {cardPart && cardPart.type === 'relay' && <RelayCard part={cardPart} circuit={circuit} result={result} onClose={closeCard} />}
+      {cardPart && cardPart.type !== 'relay' && <ChipCard part={cardPart} circuit={circuit} result={result} onClose={closeCard} />}
       {hexCardOpen && !cardPart && <HexCard onClose={closeHexCard} />}
       {guideOpen && <Guide config={board.config} lang={lang} onLang={chooseLang} langNames={{ en: EN_NAME, el: EL_NAME }} onClose={closeGuide} />}
       {hint &&

@@ -1,4 +1,4 @@
-/** The "Double-click for info" hover hint: offered only on chips and the hex display, in both languages. */
+/** The "Double-click for info" hover hint: offered only on chips, relays and the hex display, in both languages. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { catalog, getType, type ComponentType } from '../src/components/catalog';
 import { setLang, t } from '../src/i18n';
@@ -10,17 +10,19 @@ afterEach(() => setLang('en'));
 const IDLE = { placing: false, dragging: false, cardOpen: false };
 const TYPES = Object.keys(catalog) as ComponentType[];
 const CHIPS = TYPES.filter((type) => getType(type).chip);
-const OTHERS: ComponentType[] = ['wire', 'resistor', 'led', 'microswitch', 'relay'];
+/** The parts that have no card yet. */
+const OTHERS: ComponentType[] = ['wire', 'resistor', 'led', 'microswitch'];
 
 describe('when the hint is offered', () => {
-  it('on every chip and on the hex display', () => {
+  it('on every chip, on the relay and on the hex display', () => {
     expect(CHIPS.length).toBe(11);
     for (const type of CHIPS) expect(hintOffered({ kind: 'part', type }, IDLE), type).toBe(true);
+    expect(hintOffered({ kind: 'part', type: 'relay' }, IDLE)).toBe(true);
     expect(hintOffered({ kind: 'hex' }, IDLE)).toBe(true);
   });
 
-  it('not on wires, resistors, LEDs, switches or relays, nor over nothing', () => {
-    expect([...CHIPS, ...OTHERS].sort()).toEqual([...TYPES].sort());
+  it('not on wires, resistors, LEDs or switches, nor over nothing', () => {
+    expect([...CHIPS, 'relay', ...OTHERS].sort()).toEqual([...TYPES].sort());
     for (const type of OTHERS) expect(hintOffered({ kind: 'part', type }, IDLE), type).toBe(false);
     expect(hintOffered(null, IDLE)).toBe(false);
   });

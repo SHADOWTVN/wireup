@@ -1,5 +1,6 @@
 /** The part inspector: what the selected part is, where its pins are, what it is doing. */
 import { chipStateText } from './chipState';
+import { relayStateText } from './relayCardContent';
 import { Fold } from './Fold';
 import type { Circuit } from '../circuit/circuit';
 import { getType, type Part } from '../components/catalog';
@@ -29,10 +30,7 @@ export function Inspector({ part, circuit, result, onMove, onRemove, onToggleHol
     state = bends.length ? t('insp.wireBent', { bends: bends.join(', ') }) : t('insp.wireStraight');
   } else if (part.type === 'microswitch') state = t(part.props.held ? 'insp.switchHeld' : part.props.pressed ? 'insp.switchPressed' : 'insp.switchReleased');
   else if (def.relay) {
-    const st = result.relays[part.id];
-    if (!powered) state = t('insp.relayOff');
-    else if (st?.energized) state = t('insp.relayOn', { mA: st.coilCurrentA * 1000 });
-    else state = t('insp.relayReleased', { mA: st && st.coilCurrentA > 0.0005 ? st.coilCurrentA * 1000 : null });
+    state = relayStateText(part, result);
   } else if (def.chip) {
     state = chipStateText(part, circuit, result);
   } else if (part.type === 'led' && powered) {

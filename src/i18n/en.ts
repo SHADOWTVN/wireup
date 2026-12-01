@@ -373,6 +373,25 @@ export const en = {
   'hex.title': 'Hex display (16 inputs, four hex digits)',
   'hex.does':
     'The first line shows the 16 inputs L15–L0 as four hex digits, L15 first, with leading zeros. A digit with an input between the logic thresholds shows “?”. An input with nothing on it reads 0 (a weak pull-down). While you type on the keypad the first line keeps the value it had at the first ENTER; the second line shows what the keypad sends. Without power the display is dark.',
+  // The relay's info card (src/ui/relayCardContent.ts)
+  'rcard.does': 'A relay with one coil and two switches. Current through the coil pulls the relay in; each switch has a pole that touches either its rest contact or its active contact.',
+  'rcard.pinsTitle': 'Pins',
+  'rcard.col.role': 'What it is',
+  'rcard.factsTitle': 'How it works',
+  'rcard.fact.coil': (p: { pullIn: number; dropOut: number }, f: Fmt) =>
+    `Current through the coil, in either direction, pulls the relay in once it reaches ${f.num(p.pullIn)} mA. Below ${f.num(p.dropOut)} mA it drops out; in between, it stays as it was.`,
+  'rcard.fact.contacts': 'Released, each pole touches its rest contact; pulled in, it touches its active contact. Both switches move together.',
+  'rcard.fact.separate': 'The coil and the two switches are electrically separate: no current flows from one to the other.',
+  'rcard.fact.delay': (p: { pullIn: number; dropOut: number }, f: Fmt) =>
+    `The relay takes ${f.num(p.pullIn)} ms to pull in once the coil current is high enough, and ${f.num(p.dropOut)} ms to drop out once it is low enough. If the current changes back sooner, it does not move.`,
+  'rcard.valuesTitle': 'Example values',
+  'rcard.valuesNote': 'Illustrative values, not from a datasheet: a real relay’s values differ.',
+  'rcard.value.coil': 'Coil resistance',
+  'rcard.value.pullIn': 'Pull-in current',
+  'rcard.value.dropOut': 'Drop-out current',
+  'rcard.value.pullInDelay': 'Pull-in delay',
+  'rcard.value.dropOutDelay': 'Drop-out delay',
+  'rcard.nowTitle': 'Now',
   'hex.pinsTitle': 'Inputs',
   'hex.col.hole': 'Breadboard',
   'hex.col.role': 'What it does',

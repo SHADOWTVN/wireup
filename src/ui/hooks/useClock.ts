@@ -8,7 +8,7 @@ import type { IoBoard, SwitchValues } from '../../board/ioboard';
 import type { Circuit } from '../../circuit/circuit';
 import { simulateBench, type BenchResult, type ChipMemories } from '../../sim/bench';
 import type { TraceSample } from '../../sim/timing';
-import { createClockEngine, type ClockEngine, type ClockNow, type Logic } from '../clockEngine';
+import { createClockEngine, runFrame, type ClockEngine, type ClockNow, type Logic } from '../clockEngine';
 import type { TimeStore } from '../timeStore';
 
 export interface ClockInputs {
@@ -44,6 +44,9 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
   const [relays, setRelays] = useState<Record<string, boolean>>({});
   const [speed, setSpeed] = useState(1);
   const [paused, setPausedState] = useState(false);
+  /** An error from the frame loop, thrown again during render so the error boundary sees it. */
+  const [crash, setCrash] = useState<{ error: unknown } | null>(null);
+  if (crash) throw crash.error;
   // The frame loop reads the latest values through this, without restarting.
   const live = useRef<ClockNow>({ circuit, io, powerOn, ioValues, speed, paused });
   useEffect(() => {
@@ -61,7 +64,9 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
     let raf = 0;
     engine.start(performance.now());
     const frame = (now: number) => {
-      engine.frame(now);
+      // An error stops the loop and is thrown again during the next render (`crash`, above), where
+      // the error boundary (src/ui/Recovery.tsx) can show it.
+      if (!runFrame(engine, now, (error) => setCrash({ error }))) return;
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

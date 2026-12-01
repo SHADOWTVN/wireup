@@ -124,3 +124,17 @@ export function createClockEngine(now: () => ClockNow, onRelays: (relays: Record
 
   return engine;
 }
+
+/**
+ * One frame, with any error caught: `report` gets it and the result is false (stop the loop), so an
+ * error in the clock reaches the recovery screen instead of stopping the clock without a word.
+ */
+export function runFrame(engine: Pick<ClockEngine, 'frame'>, now: number, report: (error: unknown) => void): boolean {
+  try {
+    engine.frame(now);
+    return true;
+  } catch (error) {
+    report(error);
+    return false;
+  }
+}

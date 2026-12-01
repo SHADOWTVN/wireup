@@ -15,7 +15,9 @@
  *   pin → ακροδέκτης; rising edge → ανερχόμενη ακμή; floating → αιωρείται / αιωρούμενη;
  *   resistor (the part) → αντίσταση; relay → ρελέ; bus → δίαυλος; latch → μανταλωτής;
  *   multiplexer → πολυπλέκτης; adder → αθροιστής; carry → κρατούμενο; tri-state → τριών καταστάσεων;
- *   I/O board → πλακέτα Ε/Ε; simulator → προσομοιωτής; real bench → πραγματικός πάγκος. Kept in English: flip-flop, breadboard, datasheet, browser, bit.
+ *   I/O board → πλακέτα Ε/Ε; simulator → προσομοιωτής; real bench → πραγματικός πάγκος;
+ *   error → σφάλμα; Reload (button) → Επαναφόρτωση; Technical details → Τεχνικές λεπτομέρειες.
+ *   Kept in English: flip-flop, breadboard, datasheet, browser, bit.
  */
 import { ioSignalInfo, setupContents, type IoSetup } from '../board/ioboard';
 import type { ComponentType, PinRole } from '../components/catalog';
@@ -91,6 +93,11 @@ export const el: typeof en = {
   'app.powerOn': 'Τροφοδοσία ανοιχτή.',
   'app.powerOff': 'Τροφοδοσία κλειστή. Μπορείς να αλλάξεις το κύκλωμα με ασφάλεια.',
   'app.clockReset': 'Το ρολόι μηδενίστηκε (0 ms). Τίποτε άλλο δεν άλλαξε.',
+  'recover.title': 'Κάτι πήγε στραβά',
+  'recover.body': 'Το WireUp σταμάτησε εξαιτίας ενός σφάλματος. Το κύκλωμά σου κρατήθηκε.',
+  'recover.startEmpty': 'Ξεκίνα με άδειο breadboard',
+  'recover.reload': 'Επαναφόρτωση',
+  'recover.details': 'Τεχνικές λεπτομέρειες',
   'boot.start': 'Διάλεξε ένα εξάρτημα και κάνε κλικ στις τρύπες για να το τοποθετήσεις.',
   'boot.restored': 'Το κύκλωμά σου από την προηγούμενη φορά επανήλθε. Η τροφοδοσία είναι κλειστή: άναψέ την για να το δοκιμάσεις.',
   'boot.unrestorable': (p, f) =>

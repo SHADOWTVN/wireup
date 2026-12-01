@@ -12,6 +12,7 @@ declare module 'node:path' {
   export const sep: string;
 }
 declare const __dirname: string;
+declare const process: { env: Record<string, string | undefined> };
 /** The parts of Node's Buffer the tests use (the scan test reads images as bytes). */
 interface Buffer {
   readonly length: number;

@@ -12,6 +12,7 @@ coverage/
 .env
 .env.*
 *.local
+scan-private.json
 
 # Editor and system files
 .DS_Store

@@ -35,6 +35,14 @@ export function firstInstruction(type: ComponentType): Msg {
   return msg('ed.partFirst', { type, pin: def.pins[0] });
 }
 
+/**
+ * A part was removed: a move of that part is cancelled (null), so the next click starts afresh;
+ * a placement or a move of another part stays as it was.
+ */
+export function pendingAfterRemove(pending: Pending | null, partId: string): Pending | null {
+  return pending?.movingId === partId ? null : pending;
+}
+
 /** Start moving an existing part: its pins are clicked again, like placing it. */
 export function startMove(circuit: Circuit, partId: string): { pending: Pending; message: Msg } | null {
   const part = circuit.getPart(partId);

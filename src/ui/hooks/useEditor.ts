@@ -12,6 +12,7 @@ import {
   finishBendDrag,
   firstInstruction,
   movedEnough,
+  pendingAfterRemove,
   removeCorner,
   removeLastBend,
   startBendDrag,
@@ -122,6 +123,11 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
     if (pressedRef.current === partId) pressedRef.current = null;
     const before = snapshot(circuit.getParts());
     circuit.removePart(partId);
+    // Removing the part being moved cancels the move (Delete or Remove during a move).
+    if (pendingAfterRemove(pending, partId) !== pending) {
+      setPending(null);
+      setPointer(null);
+    }
     setSelectedId(null);
     changed();
     report(before, msg('ed.removed', { ref }));

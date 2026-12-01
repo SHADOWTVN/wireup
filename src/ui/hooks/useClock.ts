@@ -73,15 +73,22 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
     return () => cancelAnimationFrame(raf);
   }, [engine]);
 
-  // Pure: the new outputs are remembered just after the screen updates (below), not during it.
-  const result = useMemo(
-    () => simulateBench(circuit, { powerOn, io, ioValues, fixedRelays: relays, initialLogic: engine.logic, initialMemory: engine.memory }),
+  // Pure: the screen's own solve, recorded with the moment it describes. Its outputs are written back
+  // just after the screen updates (below), not during it.
+  const solved = useMemo(
+    () => ({
+      moment: engine.moment,
+      result: simulateBench(circuit, { powerOn, io, ioValues, fixedRelays: relays, initialLogic: engine.logic, initialMemory: engine.memory }),
+    }),
     [circuit, io, powerOn, ioValues, relays, version, engine],
   );
+  const result = solved.result;
+  // The write-back: the screen's result becomes the engine's state only if it describes the engine's
+  // current moment; if a relay event started a new moment meanwhile, it is refused (and the screen
+  // redraws for that moment anyway, since every new moment notifies).
   useEffect(() => {
-    engine.logic = result.logic;
-    engine.memory = result.memory;
-  }, [engine, result]);
+    engine.adopt(solved.moment, solved.result.logic, solved.result.memory);
+  }, [engine, solved]);
 
   return {
     result,

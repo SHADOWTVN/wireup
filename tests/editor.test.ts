@@ -1,6 +1,6 @@
 /** Editing: placing and moving parts by clicking holes (src/ui/editor.ts). */
 import { describe, expect, it } from 'vitest';
-import { clickHole, firstInstruction, startMove, type ClickOutcome, type Pending } from '../src/ui/editor';
+import { clickHole, firstInstruction, pendingAfterRemove, startMove, type ClickOutcome, type Pending } from '../src/ui/editor';
 import { render } from '../src/i18n';
 import { addRelay, freshCircuit, ledState, ledWithResistor, say, shown, simulate } from './helpers';
 
@@ -202,3 +202,34 @@ describe('moving parts', () => {
     expect(shown(done)).toMatchObject({ kind: 'moved', message: 'LED 1 is back in the same holes; nothing changed.' });
   });
 });
+
+describe('removing a part during a move', () => {
+  it('Delete during a move cancels it: the next click works normally, with no "There is no part"', () => {
+    const c = freshCircuit();
+    const w = c.addPart('wire', { end1: 'M3.A10', end2: 'M3.A20' });
+    const moving = startMove(c, w.id)!.pending;
+    c.removePart(w.id); // Delete, or Remove in the Parts panel
+    const after = pendingAfterRemove(moving, w.id);
+    expect(after).toBeNull();
+    // The next click on the board starts a new wire, as the Wire tool does.
+    const next = clickHole(c, after, 'wire', 'M3.A30');
+    expect(next.kind).toBe('pending');
+    expect(say(next.message)).not.toMatch(/There is no part/);
+    const done = clickHole(c, (next as { pending: Pending }).pending, 'wire', 'M3.A40');
+    expect(done.kind).toBe('placed');
+  });
+
+  it('removing a different part keeps the move, and keeps a new placement', () => {
+    const c = freshCircuit();
+    const w1 = c.addPart('wire', { end1: 'M3.A10', end2: 'M3.A20' });
+    const w2 = c.addPart('wire', { end1: 'M3.B30', end2: 'M3.B40' });
+    const moving = startMove(c, w1.id)!.pending;
+    c.removePart(w2.id);
+    expect(pendingAfterRemove(moving, w2.id)).toBe(moving);
+    const placing = clickHole(c, null, 'wire', 'M3.C50');
+    const p = (placing as { pending: Pending }).pending;
+    expect(pendingAfterRemove(p, w1.id)).toBe(p);
+    expect(pendingAfterRemove(null, w1.id)).toBeNull();
+  });
+});
+

@@ -19,26 +19,45 @@ export interface SaveSummary {
   partCount: number;
 }
 
+/**
+ * Saves are kept in one object keyed by name, and a name can be anything a person types, including
+ * "constructor" or "__proto__". So names are looked up with Object.hasOwn (never `in`, which also sees
+ * what every object inherits), and the object has no prototype, with saves added through
+ * defineProperty (never `obj[name] = …`, which for "__proto__" would change the object's prototype).
+ */
+type SaveMap = Record<string, unknown>;
+const emptyMap = (): SaveMap => Object.create(null) as SaveMap;
+/** A copy of `from` with no prototype: every own key, "__proto__" included, stays an ordinary key. */
+function copyMap(from: SaveMap): SaveMap {
+  const to = emptyMap();
+  for (const [k, v] of Object.entries(from)) putSave(to, k, v);
+  return to;
+}
+const hasSave = (map: SaveMap, name: string): boolean => Object.hasOwn(map, name);
+function putSave(map: SaveMap, name: string, value: unknown): void {
+  Object.defineProperty(map, name, { value, enumerable: true, writable: true, configurable: true });
+}
+
 const refused = (e: unknown): StorageProblem => ({ code: 'write-refused', detail: String((e as Error)?.message ?? e) });
 
-function readRaw(store: KeyValueStore): Parsed<Record<string, unknown>> {
+function readRaw(store: KeyValueStore): Parsed<SaveMap> {
   let text: string | null;
   try {
     text = store.getItem(SAVES_KEY);
   } catch (e) {
     return { ok: false, error: { code: 'read-refused', detail: String((e as Error)?.message ?? e) } };
   }
-  if (text === null) return { ok: true, value: {} };
+  if (text === null) return { ok: true, value: emptyMap() };
   try {
     const data: unknown = JSON.parse(text);
     if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new Error('not an object');
-    return { ok: true, value: data as Record<string, unknown> };
+    return { ok: true, value: copyMap(data as SaveMap) };
   } catch {
     return { ok: false, error: { code: 'list-damaged' } };
   }
 }
 
-function writeRaw(store: KeyValueStore, all: Record<string, unknown>): Parsed<null> {
+function writeRaw(store: KeyValueStore, all: SaveMap): Parsed<null> {
   try {
     store.setItem(SAVES_KEY, JSON.stringify(all));
     return { ok: true, value: null };
@@ -76,23 +95,25 @@ export function saveNamed(store: KeyValueStore, save: SavedCircuit, overwrite = 
   const all = readRaw(store);
   if (!all.ok) return all;
   const name = save.name.trim();
-  if (name in all.value && !overwrite) return { ok: false, error: { code: 'name-exists', name }, exists: true };
-  return writeRaw(store, { ...all.value, [name]: { ...save, name } });
+  if (hasSave(all.value, name) && !overwrite) return { ok: false, error: { code: 'name-exists', name }, exists: true };
+  const next = copyMap(all.value);
+  putSave(next, name, { ...save, name });
+  return writeRaw(store, next);
 }
 
 /** A named save, checked and ready to apply. */
 export function loadNamed(store: KeyValueStore, name: string, board: Breadboard): Parsed<SavedCircuit> {
   const all = readRaw(store);
   if (!all.ok) return all;
-  if (!(name in all.value)) return { ok: false, error: { code: 'no-such-save', name } };
+  if (!hasSave(all.value, name)) return { ok: false, error: { code: 'no-such-save', name } };
   return parseSave(all.value[name], board);
 }
 
 export function deleteNamed(store: KeyValueStore, name: string): Parsed<null> {
   const all = readRaw(store);
   if (!all.ok) return all;
-  const rest = { ...all.value };
-  delete rest[name];
+  const rest = copyMap(all.value);
+  if (hasSave(rest, name)) delete rest[name];
   return writeRaw(store, rest);
 }
 
@@ -154,7 +175,7 @@ export function importAll(store: KeyValueStore, text: string, board: Breadboard)
   }
   const all = readRaw(store);
   if (!all.ok) return { ...report, error: all.error };
-  const next = { ...all.value };
+  const next = copyMap(all.value);
   for (const raw of file.saves) {
     const parsed = parseSave(raw, board);
     const label = typeof (raw as { name?: unknown })?.name === 'string' ? String((raw as { name: string }).name) : '(no name)';
@@ -163,13 +184,13 @@ export function importAll(store: KeyValueStore, text: string, board: Breadboard)
       continue;
     }
     let name = parsed.value.name;
-    if (name in next) {
+    if (hasSave(next, name)) {
       let k = 2;
-      while (`${name} (${k})` in next) k++;
+      while (hasSave(next, `${name} (${k})`)) k++;
       report.renamed.push([name, `${name} (${k})`]);
       name = `${name} (${k})`;
     }
-    next[name] = { ...parsed.value, name };
+    putSave(next, name, { ...parsed.value, name });
     report.imported.push(name);
   }
   const w = writeRaw(store, next);

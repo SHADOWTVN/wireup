@@ -8,7 +8,7 @@ import { renderToString } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_ZERO } from '../src/board/ioboard';
-import { createClockEngine, type ClockNow } from '../src/ui/clockEngine';
+import { createClockEngine, runFrame, type ClockNow } from '../src/ui/clockEngine';
 import { ClockTime } from '../src/ui/TimeControls';
 import { createTimeStore } from '../src/ui/timeStore';
 import { addRelay, addWire, ioBench } from './helpers';
@@ -231,3 +231,20 @@ describe('Reset clock and the time graph', () => {
     expect([b.t(), b.engine.time.get()]).toEqual([0, 0]);
   });
 });
+
+describe('an error inside a frame', () => {
+  it('is reported, not swallowed, and stops the loop; a good frame carries on', () => {
+    const failure = new Error('frame failed');
+    const broken = createClockEngine(() => {
+      throw failure;
+    }, () => {});
+    const reported: unknown[] = [];
+    broken.start(0);
+    expect(runFrame(broken, 16, (e) => reported.push(e))).toBe(false);
+    expect(reported).toEqual([failure]);
+    const b = bench();
+    expect(runFrame(b.engine, 32, (e) => reported.push(e))).toBe(true);
+    expect(reported).toHaveLength(1);
+  });
+});
+

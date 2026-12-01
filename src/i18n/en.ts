@@ -73,6 +73,12 @@ export const en = {
   'app.powerOn': 'Power on.',
   'app.powerOff': 'Power off. Safe to change the circuit.',
   'app.clockReset': 'Clock reset to 0 ms. Nothing else changed.',
+  // The recovery screen after an error (src/ui/Recovery.tsx)
+  'recover.title': 'Something went wrong',
+  'recover.body': 'WireUp stopped because of an error. Your board was kept.',
+  'recover.startEmpty': 'Start with an empty board',
+  'recover.reload': 'Reload',
+  'recover.details': 'Technical details',
   'boot.start': 'Pick a part and click holes to place it.',
   'boot.restored': 'Your last board was restored. The power is off: switch it on to test.',
   'boot.unrestorable': (p: { problem: StorageProblem }, f: Fmt) =>

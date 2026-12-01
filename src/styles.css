@@ -529,3 +529,24 @@ summary { cursor: pointer; color: var(--rail-blue); }
 .advanced-note { margin: 0 0 8px; font-size: 0.85rem; color: var(--bench-muted); }
 .clock-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .clock-line h3 { margin: 0; flex: 1; }
+
+/* ==== Recovery screen (src/ui/Recovery.tsx): shown instead of the app after an error ==== */
+.recovery {
+  max-width: 34rem;
+  margin: 12vh auto 0;
+  padding: 24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
+  display: grid;
+  gap: 14px;
+  color: var(--bench-ink);
+}
+.recovery-title { margin: 0; font-size: 1.6rem; line-height: 1.25; }
+.recovery p { margin: 0; color: var(--bench-ink); }
+.recovery-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.recovery-primary { padding: 8px 16px; border-radius: 6px; border: 1px solid #1f5a44; background: #2f6b55; color: #fff; font-weight: 650; }
+.recovery-secondary { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--bench-muted); background: transparent; color: var(--bench-ink); }
+.recovery-details summary { cursor: pointer; color: var(--bench-muted); }
+.recovery-details pre {
+  margin: 8px 0 0; padding: 10px 12px; border-radius: 6px; background: var(--bench-deep);
+  color: var(--bench-ink); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85rem;
+}
+

@@ -1,7 +1,21 @@
 /**
  * The simulation clock without React: relays move after a delay, chips remember outputs, and time
  * runs at real time × speed, frame by frame. The time on screen goes to a TimeStore, so a clock update
- * redraws only what shows the time; the app hears from the clock only when a relay moves (`onRelays`).
+ * redraws only what shows the time; the app hears from the clock (`onRelays`) at every relay event.
+ *
+ * Moments. A moment is a stretch of time with no relay event. The engine starts a new moment at every
+ * relay event and at `forget()`, and only then: `moment` counts them, and every increase comes with
+ * exactly one call to `onRelays`, so React redraws once per moment. A new way for the engine to start
+ * a moment must also increase `moment` and notify.
+ *
+ * One write path. The chip outputs (`logic`) and storage (`memory`) carried from solve to solve live
+ * here, private, and change only in `run()`, `forget()` and `adopt()`.
+ *
+ * The same-moment rule. Re-solving a settled moment (an edit, a switch, a frame with a relay pending
+ * but not yet due) leaves `logic` and `memory` as they were, because a chip's behaviour depends only on
+ * its inputs and its memory; anything that depends on time must reach the clock as relay events. This
+ * is checked for every current chip by tests/clock.test.ts ("the same-moment rule"), with random input
+ * patterns; it is not proven for every possible circuit.
  */
 import type { IoBoard, SwitchValues } from '../board/ioboard';
 import type { Circuit } from '../circuit/circuit';
@@ -11,6 +25,9 @@ import { advance, createTimeState, hasPending, relayPositions, resetClock, type 
 import { createTimeStore, type TimeStore } from './timeStore';
 
 export type Logic = Record<string, Record<string, OutputDrive>>;
+/** Read-only views of the carried state: only the engine changes it. */
+export type ReadonlyLogic = Readonly<Record<string, Readonly<Record<string, OutputDrive>>>>;
+export type ReadonlyMemories = Readonly<ChipMemories>;
 
 /** What the clock reads each frame: the latest values from the screen. */
 export interface ClockNow {
@@ -25,9 +42,16 @@ export interface ClockNow {
 export interface ClockEngine {
   /** The time on screen. */
   time: TimeStore;
-  /** Chip outputs and memories, carried from one solve to the next. */
-  logic: Logic;
-  memory: ChipMemories;
+  /** Chip outputs and memories, carried from one solve to the next (read only: see adopt). */
+  readonly logic: ReadonlyLogic;
+  readonly memory: ReadonlyMemories;
+  /** How many moments the engine has started: one per relay event and per forget(). */
+  readonly moment: number;
+  /**
+   * The write-back from the screen's own solve: take `logic` and `memory` only if they describe the
+   * engine's current moment (`fromMoment` is still `moment`). Returns whether they were taken.
+   */
+  adopt(fromMoment: number, logic: Logic, memory: ChipMemories): boolean;
   /** Something changed that the clock must react to (an edit, the power, a switch). */
   markDirty(): void;
   /** Start counting real time from `now` (ms). */
@@ -59,11 +83,34 @@ export function createClockEngine(now: () => ClockNow, onRelays: (relays: Record
   let last = 0;
   let lastShown = 0;
   const time = createTimeStore();
+  let logic: Logic = {};
+  let memory: ChipMemories = {};
+  let moment = 0;
+
+  /** Start a new moment: count it and tell React, always together. */
+  const newMoment = (relays: Record<string, boolean>) => {
+    moment += 1;
+    onRelays(relays);
+  };
 
   const engine: ClockEngine = {
     time,
-    logic: {},
-    memory: {},
+    get logic() {
+      return logic;
+    },
+    get memory() {
+      return memory;
+    },
+    get moment() {
+      return moment;
+    },
+    adopt: (fromMoment, nextLogic, nextMemory) => {
+      // The screen's result becomes the engine's state only if it describes the engine's current moment.
+      if (fromMoment !== moment) return false;
+      logic = nextLogic;
+      memory = nextMemory;
+      return true;
+    },
     markDirty: () => {
       dirty = true;
     },
@@ -92,10 +139,10 @@ export function createClockEngine(now: () => ClockNow, onRelays: (relays: Record
     },
     forget: () => {
       st = createTimeState();
-      engine.logic = {};
-      engine.memory = {};
+      logic = {};
+      memory = {};
       dirty = true;
-      onRelays({});
+      newMoment({});
       time.set(0);
     },
     trace: (id) => st.trace[id] ?? [],
@@ -110,16 +157,18 @@ export function createClockEngine(now: () => ClockNow, onRelays: (relays: Record
       return;
     }
     dirty = false;
-    const before = JSON.stringify(relayPositions(st));
+    const relaysBefore = Object.keys(relayPositions(st)).sort().join();
     const N = now();
-    advance(st, N.circuit, st.t + dtMs, (fixedRelays) => {
-      const r = simulateBench(N.circuit, { powerOn: N.powerOn, io: N.io, ioValues: N.ioValues, fixedRelays, initialLogic: engine.logic, initialMemory: engine.memory });
-      engine.logic = r.logic;
-      engine.memory = r.memory;
+    const { events } = advance(st, N.circuit, st.t + dtMs, (fixedRelays) => {
+      const r = simulateBench(N.circuit, { powerOn: N.powerOn, io: N.io, ioValues: N.ioValues, fixedRelays, initialLogic: logic, initialMemory: memory });
+      logic = r.logic;
+      memory = r.memory;
       return r;
     });
     const after = relayPositions(st);
-    if (JSON.stringify(after) !== before) onRelays(after);
+    // One condition starts a new moment and notifies: a relay moved (even if it is back where it was
+    // by the end of the frame), or relays were added or removed. A re-solve of the same moment does not.
+    if (events.length > 0 || Object.keys(after).sort().join() !== relaysBefore) newMoment(after);
   }
 
   return engine;

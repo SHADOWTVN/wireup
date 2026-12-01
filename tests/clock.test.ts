@@ -8,10 +8,12 @@ import { renderToString } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_ZERO } from '../src/board/ioboard';
+import { catalog, getType, pinKind, type ComponentType } from '../src/components/catalog';
+import { simulateBench } from '../src/sim/bench';
 import { createClockEngine, runFrame, type ClockNow } from '../src/ui/clockEngine';
 import { ClockTime } from '../src/ui/TimeControls';
 import { createTimeStore } from '../src/ui/timeStore';
-import { addRelay, addWire, ioBench } from './helpers';
+import { addRelay, addWire, ioBench, poweredChip, tie } from './helpers';
 
 /** A clock on a bench with a relay (coil fed by a wire to +, added with `feed()`), counting what it tells the app. */
 function bench(opts: Partial<ClockNow> = {}) {
@@ -245,6 +247,143 @@ describe('an error inside a frame', () => {
     const b = bench();
     expect(runFrame(b.engine, 32, (e) => reported.push(e))).toBe(true);
     expect(reported).toHaveLength(1);
+  });
+});
+
+/**
+ * Moments, notifications and the write-back guard. A moment starts with a relay event (or forget);
+ * each one is reported to React exactly once, and the memo's result is adopted only for the current moment.
+ */
+describe('moments: every relay event reaches the screen', () => {
+  /** A clock counting notifications and moment increases per frame. */
+  function watched(c: ReturnType<typeof ioBench>['c'], io: ReturnType<typeof ioBench>['io'], opts: Partial<ClockNow> = {}) {
+    const now: ClockNow = { circuit: c, io, powerOn: true, ioValues: ALL_ZERO, speed: 1, paused: false, ...opts };
+    let notes = 0;
+    const engine = createClockEngine(() => now, () => notes++);
+    let real = 0;
+    engine.start(real);
+    /** One 16 ms frame: [notifications, moment increase]. */
+    const frame = (): [number, number] => {
+      const [n0, m0] = [notes, engine.moment];
+      engine.frame((real += 16));
+      return [notes - n0, engine.moment - m0];
+    };
+    return { engine, now, frame, notes: () => notes };
+  }
+  /** The buzzer of tests/relayLoad.test.ts: its contact joins + and ground, the overload cuts its coil, it falls back, and again. */
+  function buzzer() {
+    const { c, io } = ioBench();
+    const rel = addRelay(c, 'M4.E10');
+    tie(c, rel.pins.poleE, 1);
+    tie(c, rel.pins.activeE, 0);
+    tie(c, rel.pins.coilE, 1);
+    tie(c, rel.pins.coilF, 0);
+    return { c, io, rel };
+  }
+
+  it('a buzzing relay: each of 300 frames of 16 ms has relay events, and each notifies once and starts one moment', () => {
+    const { c, io } = buzzer();
+    const w = watched(c, io);
+    const frames = Array.from({ length: 300 }, () => w.frame());
+    const withEvents = w.engine.state().trace; // the relay moves every 3 or 5 ms, so every 16 ms frame has events
+    expect(Object.keys(withEvents)).toHaveLength(1);
+    expect(frames.filter(([n]) => n === 1).length).toBe(300);
+    expect(frames.every(([n, m]) => n === 1 && m === 1)).toBe(true);
+  });
+
+  it('a frame with a relay pending but not yet due: no notification, the moment unchanged; then it pulls in and notifies', () => {
+    const { c, io } = ioBench();
+    const rel = addRelay(c, 'M4.E30');
+    tie(c, rel.pins.coilE, 1);
+    tie(c, rel.pins.coilF, 0);
+    const w = watched(c, io, { speed: 0.01 }); // 0.16 ms of clock per frame: the 5 ms pull-in takes about 31 frames
+    w.frame(); // the first frame solves the board: the relay is now pending
+    const waiting = Array.from({ length: 20 }, () => w.frame());
+    expect(waiting.every(([n, m]) => n === 0 && m === 0)).toBe(true);
+    const rest = Array.from({ length: 20 }, () => w.frame());
+    expect(rest.filter(([n]) => n > 0)).toEqual([[1, 1]]);
+    expect(w.engine.relays()[rel.id]).toBe(true);
+  });
+
+  it('forget() starts a new moment and notifies', () => {
+    const { c, io } = buzzer();
+    const w = watched(c, io);
+    w.frame();
+    const [n0, m0] = [w.notes(), w.engine.moment];
+    w.engine.forget();
+    expect([w.notes() - n0, w.engine.moment - m0]).toEqual([1, 1]);
+  });
+
+  it('adopt: an older moment is refused and changes nothing; the current one is accepted; after forget(), an old one is refused', () => {
+    const { c, io } = buzzer();
+    const w = watched(c, io);
+    w.frame();
+    const old = w.engine.moment;
+    const kept = [w.engine.logic, w.engine.memory];
+    w.frame(); // a buzz event: a new moment
+    expect(w.engine.moment).toBe(old + 1);
+    const before = [w.engine.logic, w.engine.memory];
+    expect(w.engine.adopt(old, {}, {})).toBe(false);
+    expect([w.engine.logic, w.engine.memory]).toEqual(before);
+    expect([w.engine.logic, w.engine.memory]).not.toBe(kept);
+    const mine = { x: { '1': '1' as const } };
+    expect(w.engine.adopt(w.engine.moment, mine, {})).toBe(true);
+    expect(w.engine.logic).toBe(mine);
+    const current = w.engine.moment;
+    w.engine.forget();
+    expect(w.engine.adopt(current, mine, {})).toBe(false);
+    expect(w.engine.logic).toEqual({});
+  });
+
+  it('every increase of the moment comes with exactly one notification; re-solves, resetClock, step and refused write-backs change neither', () => {
+    const { c, io } = buzzer();
+    const w = watched(c, io);
+    let increases = 0;
+    let notes = 0;
+    const track = (act: () => void) => {
+      const [n0, m0] = [w.notes(), w.engine.moment];
+      act();
+      increases += w.engine.moment - m0;
+      notes += w.notes() - n0;
+    };
+    for (let k = 0; k < 40; k++) track(() => w.frame());
+    track(() => w.engine.markDirty());
+    track(() => w.frame());
+    const [n1, m1] = [w.notes(), w.engine.moment];
+    w.engine.resetClock();
+    w.engine.adopt(m1 - 1, {}, {});
+    expect([w.notes(), w.engine.moment]).toEqual([n1, m1]);
+    track(() => w.engine.forget());
+    w.now.paused = true;
+    for (let k = 0; k < 10; k++) track(() => w.engine.step());
+    expect(increases).toBeGreaterThan(40);
+    expect(notes).toBe(increases);
+  });
+});
+
+describe('the same-moment rule (checked for the current chips, not proven for every circuit)', () => {
+  /** A small fixed sequence of pseudo-random numbers, so the patterns are the same on every run. */
+  const seeded = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const CHIPS = (Object.keys(catalog) as ComponentType[]).filter((t) => getType(t).chip);
+
+  it.each(CHIPS)('%s: re-solving a moment from its own result changes neither logic nor memory', (type) => {
+    const def = getType(type);
+    const wide = def.footprint.kind === 'dip' && def.footprint.wide;
+    const rnd = seeded(type.length * 7919);
+    for (let pattern = 0; pattern < 12; pattern++) {
+      const b = poweredChip(type, wide ? 'M3.D20' : 'M3.E20');
+      for (const pin of def.pins) {
+        const kind = pinKind(def.pinRoles[pin]);
+        if (kind === 'input' || kind === 'control' || kind === 'inout') tie(b.c, b.hole(pin), rnd() < 0.5 ? 0 : 1);
+      }
+      const first = simulateBench(b.c, { powerOn: true, random: rnd });
+      const again = simulateBench(b.c, { powerOn: true, random: () => 0.9, initialLogic: first.logic, initialMemory: first.memory });
+      const third = simulateBench(b.c, { powerOn: true, random: () => 0.1, initialLogic: again.logic, initialMemory: again.memory });
+      expect(again.logic, `pattern ${pattern}`).toEqual(first.logic);
+      expect(again.memory, `pattern ${pattern}`).toEqual(first.memory);
+      expect(third.logic).toEqual(again.logic);
+      expect(third.memory).toEqual(again.memory);
+    }
   });
 });
 

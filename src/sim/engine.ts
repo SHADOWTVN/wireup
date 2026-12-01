@@ -180,6 +180,9 @@ export function solve(netlist: Netlist): SimResult {
     const gv = op.groupVoltage;
 
     let supplyCurrent = 0;
+    // Per-part current warnings wait until the supply is known not to trip: after a trip no current
+    // flows, so they would describe currents that are not there (the trip warning says what happened).
+    const partWarnings: SimWarning[] = [];
     for (const d of devices) {
       const vd = (gv.get(d.p) ?? 0) - (gv.get(d.q) ?? 0);
       let current: number;
@@ -201,7 +204,7 @@ export function solve(netlist: Netlist): SimResult {
           reverseBiased: vd < -0.5,
         });
         if (state === 'overloaded') {
-          warnings.push({ code: 'led-overloaded', elementId: d.el.id, mA: Math.round(current * 1000) });
+          partWarnings.push({ code: 'led-overloaded', elementId: d.el.id, mA: Math.round(current * 1000) });
         }
       }
       if (d.p === gPlus) supplyCurrent += current;
@@ -218,6 +221,7 @@ export function solve(netlist: Netlist): SimResult {
       supplyInfo.status = 'on';
       supplyInfo.volts = supply.volts;
       supplyInfo.currentA = supplyCurrent;
+      warnings.push(...partWarnings);
     }
     if (!converged) {
       warnings.push({ code: 'not-converged' });

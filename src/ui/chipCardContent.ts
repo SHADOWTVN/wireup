@@ -49,8 +49,14 @@ export interface ChipCard {
   source: string;
 }
 
-/** True if this part has a chip card. */
-export const hasCard = (part: Part | null | undefined): part is Part => !!part && !!getType(part.type).chip;
+/** True if parts of this type have an info card: chips and relays. */
+export const typeHasCard = (type: string): boolean => {
+  const def = getType(type as ChipType);
+  return !!(def.chip || def.relay);
+};
+
+/** True if this part has an info card (a chip card or a relay card). */
+export const hasCard = (part: Part | null | undefined): part is Part => !!part && typeHasCard(part.type);
 
 const Z_SYMBOLS = ['Z', 'Hi-Z', 'High-Z'];
 
@@ -129,18 +135,18 @@ export function chipCard(part: Part, circuit: Circuit, result: BenchResult): Chi
 
 /**
  * What a double-click on the board does. A wire corner keeps its meaning
- * (remove the corner); a chip opens its card, unless a part is being placed.
+ * (remove the corner); a chip or a relay opens its card, unless a part is being placed.
  */
 export function doubleClickAction(o: { onCorner: boolean; partType: string | null; placing: boolean }): 'remove-corner' | 'open-card' | null {
   if (o.onCorner) return 'remove-corner';
   if (o.placing || !o.partType) return null;
-  return getType(o.partType as ChipType).chip ? 'open-card' : null;
+  return typeHasCard(o.partType) ? 'open-card' : null;
 }
 
 /**
  * What a key press means for the card. While the card is open, Escape closes
- * it and other keys are kept from the board (so Delete cannot remove the chip
- * behind it). Enter opens the card of the selected chip, unless the key is
+ * it and other keys are kept from the board (so Delete cannot remove the part
+ * behind it). Enter opens the card of the selected chip or relay, unless the key is
  * meant for a text field or another button.
  */
 export function cardKeyAction(o: {

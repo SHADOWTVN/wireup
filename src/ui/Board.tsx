@@ -123,7 +123,7 @@ export interface BoardProps {
   onPointerUpBoard(point: Point): void;
   onDoubleClickCorner(partId: string, index: number): void;
   /** A chip was double-clicked (not while placing): open its card. */
-  onDoubleClickChip(partId: string): void;
+  onDoubleClickCard(partId: string): void;
   /** The pointer moved over the board: the part under it (null if none), for the hover hint. */
   onHintMove(e: { clientX: number; clientY: number; buttons: number }, partId: string | null): void;
   ariaLabel: string;
@@ -260,7 +260,7 @@ export function Board(props: BoardProps) {
         const partType = partId ? parts.find((p) => p.id === partId)?.type ?? null : null;
         const action = doubleClickAction({ onCorner: !!(corner && selectedWire), partType, placing });
         if (action === 'remove-corner' && corner && selectedWire) props.onDoubleClickCorner(selectedWire.id, Number(corner.getAttribute('data-corner')));
-        else if (action === 'open-card' && partId) props.onDoubleClickChip(partId);
+        else if (action === 'open-card' && partId) props.onDoubleClickCard(partId);
       }}
       onClick={(e: MouseEvent) => {
         const partEl = placing ? null : target(e).closest('[data-part]');

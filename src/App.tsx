@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createBreadboard } from './board/breadboard';
 import { attachIoBoard, DEFAULT_SETUP, setupHoles, type IoSetup } from './board/ioboard';
+import { keypadSendingAfterSwitch } from './board/keypad';
 import { secondClickOptions } from './components/catalog';
 import { createTracker, type StepWhat } from './circuit/history';
 import { snapshot } from './explain/commentary';
@@ -227,7 +228,7 @@ export function App() {
     reattach(setup);
     if (setup === 'two-cables') setHexCardOpen(false);
     changed({ kind: 'setup', setup });
-    say(msg('io.setupChanged', { setup }));
+    say(msg('io.setupChanged', { setup, keypad: keypadSendingAfterSwitch(setup, ioSwitches.keypad.sent) }));
   };
 
   /** Undo or redo one step: the board goes back, the simulation and the autosave follow. */

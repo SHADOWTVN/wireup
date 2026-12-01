@@ -4,6 +4,7 @@
  * keep what was sent last); ENTER again sends them on K15...K0 and the first line follows the circuit
  * again. It sends 0000 at power-up and after power-off, when the second line is hidden until ENTER.
  */
+import { setupConnects, type IoSetup } from './ioboard';
 
 /** The keys, row by row, as on the board. */
 export const KEYPAD_ROWS: readonly (readonly KeypadKey[])[] = [
@@ -40,6 +41,16 @@ export interface KeypadState {
 }
 
 export const hex4 = (n: number) => n.toString(16).toUpperCase().padStart(4, '0');
+
+/**
+ * The number to mention after switching to `setup`: what the keypad sends (four hex digits), when that
+ * setup connects the keypad and it sends something other than 0000; otherwise null. The keypad keeps
+ * its number across setups, like the switches, so a number typed while it was not connected reaches
+ * the circuit as soon as it is.
+ */
+export function keypadSendingAfterSwitch(setup: IoSetup, sent: number): string | null {
+  return setupConnects(setup).keypad && sent !== 0 ? hex4(sent) : null;
+}
 
 /** At power-up: sending 0000, not typing, the second line hidden. */
 export const KEYPAD_START: KeypadState = { typing: false, digits: ['', '', '', ''], position: 0, sent: 0, frozen: null, shown: false };

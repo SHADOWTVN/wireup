@@ -1,5 +1,6 @@
 /** The I/O board's two cable setups: connectors, comments, warnings, hover text, saves and undo. */
 import { afterEach, describe, expect, it } from 'vitest';
+import { keypadSendingAfterSwitch } from '../src/board/keypad';
 import { attachIoBoard, CONNECTOR_TABLE, connectedSwitches, setupConnects, setupContents, setupHoles, type IoBoard, type IoSetup } from '../src/board/ioboard';
 import type { Circuit } from '../src/circuit/circuit';
 import { createTracker } from '../src/circuit/history';
@@ -96,6 +97,22 @@ describe('the setups’ names and hover texts', () => {
     expect(t('io.setupChanged', { setup: 'three-cables' })).toBe('Setup: Keypad + hex display (3 ribbon cables: keypad, 6 switches, 8 LEDs and the hex display). Every wire and part stays where it is.');
     expect(t('io.setupBlocked', { setup: 'three-cables', holes: ['M1.A30'], more: 0 })).toMatch(/^The connectors for “Keypad \+ hex display” need holes/);
     expect(render({ key: 'io.setupChanged', params: { setup: 'two-cables' } } as never, 'el')).toMatch(/^\u03A3\u03C5\u03BD\u03B4\u03B5\u03C3\u03BC\u03BF\u03BB\u03BF\u03B3\u03AF\u03B1: \u0394\u03B9\u03B1\u03BA\u03CC\u03C0\u03C4\u03B5\u03C2 \+ LED \(2 \u03BA\u03B1\u03BB\u03C9\u03B4\u03B9\u03BF\u03C4\u03B1\u03B9\u03BD\u03AF\u03B5\u03C2:/);
+  });
+
+  it('switching to the keypad setup says what the keypad already sends, and only then', () => {
+    // Into the keypad setup, sending something: its number, as four hex digits.
+    expect(keypadSendingAfterSwitch('three-cables', 0x4200)).toBe('4200');
+    expect(keypadSendingAfterSwitch('three-cables', 0x2a)).toBe('002A');
+    // Sending 0000, or switching away from the keypad: nothing to add.
+    expect(keypadSendingAfterSwitch('three-cables', 0)).toBeNull();
+    expect(keypadSendingAfterSwitch('two-cables', 0x4200)).toBeNull();
+    expect(t('io.setupChanged', { setup: 'three-cables', keypad: '4200' })).toBe(
+      'Setup: Keypad + hex display (3 ribbon cables: keypad, 6 switches, 8 LEDs and the hex display). Every wire and part stays where it is. The keypad is already sending 4200.',
+    );
+    expect(t('io.setupChanged', { setup: 'three-cables', keypad: null })).toBe(t('io.setupChanged', { setup: 'three-cables' }));
+    const el = render({ key: 'io.setupChanged', params: { setup: 'three-cables', keypad: '4200' } } as never, 'el');
+    expect(el).toMatch(/ \u03A4\u03BF \u03C0\u03BB\u03B7\u03BA\u03C4\u03C1\u03BF\u03BB\u03CC\u03B3\u03B9\u03BF \u03C3\u03C4\u03AD\u03BB\u03BD\u03B5\u03B9 \u03AE\u03B4\u03B7 4200\.$/);
+    expect(render({ key: 'io.setupChanged', params: { setup: 'two-cables', keypad: null } } as never, 'el')).not.toMatch(/4200|\u03AE\u03B4\u03B7/);
   });
 
   it('the stored values do not change: saves still say two-cables or three-cables', () => {

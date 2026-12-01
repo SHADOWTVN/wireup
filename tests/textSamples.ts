@@ -120,7 +120,7 @@ export const SAMPLES: Record<string, object[]> = {
   'io.hexAria': [{ circuit: '1B2C', keypad: '0D7E' }, { circuit: '1B2C', keypad: null }],
   'io.setupName': [{ setup: 'two-cables' }, { setup: 'three-cables' }],
   'io.setupTitle': [{ setup: 'two-cables' }, { setup: 'three-cables' }],
-  'io.setupChanged': [{ setup: 'two-cables' }, { setup: 'three-cables' }],
+  'io.setupChanged': [{ setup: 'two-cables' }, { setup: 'three-cables' }, { setup: 'three-cables', keypad: '4200' }],
   'io.setupBlocked': [{ setup: 'three-cables', holes: ['M1.A30'], more: 0 }, { setup: 'three-cables', holes: ['M1.A30', 'M1.B30', 'M1.A31', 'M1.B31'], more: 2 }, { setup: 'two-cables', holes: ['M1.A19'], more: 0 }],
   'hex.role': [{ bit: 15 }, { bit: 7 }, { bit: 0 }],
   'rcard.fact.coil': [{ pullIn: 75, dropOut: 10 }, { pullIn: 37.5, dropOut: 2.5 }],

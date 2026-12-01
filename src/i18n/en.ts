@@ -326,7 +326,7 @@ export const en = {
   'time.pause': 'Pause',
   'time.step': 'Step 1 ms',
   'time.reset': 'Reset clock',
-  'time.note': 'Relays take a few milliseconds to move. Slow the clock down to watch them; while paused, nothing moves.',
+  'time.note': 'Relays take a few milliseconds to move. Slow the clock down to watch them; while paused, nothing moves. To use Step 1 ms, pause the clock first.',
   'adv.title': 'Advanced',
   'adv.note': 'The clock’s speed and the coil-current graph matter only when you watch relays move, over a few milliseconds.',
   'graph.aria': 'Time graph',
@@ -359,7 +359,8 @@ export const en = {
   'io.setup': 'Setup',
   'io.setupName': (p: { setup: IoSetup }) => setupName(p.setup),
   'io.setupTitle': (p: { setup: IoSetup }) => setupDetail(p.setup),
-  'io.setupChanged': (p: { setup: IoSetup }) => `Setup: ${setupName(p.setup)} (${setupDetail(p.setup)}). Every wire and part stays where it is.`,
+  'io.setupChanged': (p: { setup: IoSetup; keypad?: string | null }) =>
+    `Setup: ${setupName(p.setup)} (${setupDetail(p.setup)}). Every wire and part stays where it is.${p.keypad ? ` The keypad is already sending ${p.keypad}.` : ''}`,
   'io.setupBlocked': (p: { setup: IoSetup; holes: string[]; more: number }) =>
     `The connectors for “${setupName(p.setup)}” need holes that hold parts: ${p.holes.join(', ')}${p.more > 0 ? ` and ${p.more} more` : ''}. Move those parts first; the setup stays as it was.`,
   'io.notInSetup': 'Not connected in this setup.',
@@ -502,6 +503,7 @@ export const en = {
   'ed.movedRelay': (p: { ref: PartRef; from: string; to: string }, f: Fmt) =>
     `${f.label(p.ref)} moved: coil ${p.from} → ${p.to}. Its connections now follow the new holes.`,
   'ed.placed': (p: { ref: PartRef }, f: Fmt) => `${f.label(p.ref)} placed.`,
+  'ed.placeMore': 'Click to place another, or press Escape to stop.',
   'ed.unchanged': (p: { ref: PartRef | null }, f: Fmt) => `${p.ref ? f.label(p.ref) : 'The wire'} is unchanged.`,
   'ed.cornerUseless': (p: { end: boolean }) => `That hole is ${p.end ? 'one of its ends' : 'the next corner'}, so a corner there would do nothing.`,
   'ed.cornerAdded': (p: { hole: string }) => `Corner added at ${p.hole}; the ends stay in the same holes.`,
@@ -540,7 +542,7 @@ export const en = {
   'guide.diagramAria': 'A piece of the breadboard: in column 3, holes A to E are connected (amber); in column 6, holes F to J are connected (green); along the power strip, the red (+) line is connected (red).',
   'guide.start.title': 'Place parts',
   'guide.start.1': 'Pick a part in the tray above the board, then click holes to place it. A wire, a resistor or an LED takes two clicks; a chip takes one, on the hole for its upper-left pin.',
-  'guide.start.2': 'Click a part to select it: Delete removes it, and Move puts it in other holes. Ctrl+Z undoes and Ctrl+Y redoes.',
+  'guide.start.2': 'Click a part to select it: Delete removes it. A title with its name (such as “U1”) appears under Connections: click it to show Move, which puts the part in other holes. Ctrl+Z undoes and Ctrl+Y redoes.',
   'guide.start.3': 'There are no tasks: build anything you like. WireUp tells you what your circuit does and warns you about mistakes.',
   'guide.breadboard.title': 'How the breadboard connects',
   'guide.breadboard.1': (p: { modules: number; columns: number }) =>
@@ -553,7 +555,7 @@ export const en = {
   'guide.power.2': 'The I/O board brings switches, LEDs, a keypad and displays to the top rows of module 1 through ribbon cables. Choose its setup on the I/O board: “Switches + LEDs” (8 switches, 8 LEDs and the 7-segment display) or “Keypad + hex display” (keypad, switches M to D, LEDs 0–7 and the hex display). Point at a setup’s button to see what it brings.',
   'guide.more.title': 'When you need more',
   'guide.more.1': 'Warnings lists electrical mistakes, the most serious first, and shows how many there are on its title; click one to outline its parts. Connections says, after each change, what a wire or part now touches. Click a title, such as Connections, to open or close it.',
-  'guide.more.2': 'Double-click a chip, or the hex display, for its card: what it does, its pins, and their levels now.',
+  'guide.more.2': 'Double-click a chip, a relay or the hex display for its card: what it does, its pins, and what is happening now.',
   'guide.more.3': 'Your board is saved in this browser as you work. Press ? at the top of the page to see this guide again.',
   // The chip card
   'card.close': 'Close',

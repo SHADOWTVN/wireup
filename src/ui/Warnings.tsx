@@ -45,7 +45,8 @@ export function Warnings({ findings, shownKey, onShow, fold }: WarningsProps) {
   const badge = (
     <span className={`fold-badge${worst ? ` severity-${worst}` : ' is-zero'}`} data-warning-count={findings.length}>
       <span aria-hidden="true">{findings.length}</span>
-      <span className="visually-hidden">{t('warnings.count', { n: findings.length })}</span>
+      {/* The comma keeps the title and the count apart in the button's accessible name. */}
+      <span className="visually-hidden">, {t('warnings.count', { n: findings.length })}</span>
     </span>
   );
   return (

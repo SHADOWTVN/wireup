@@ -64,10 +64,11 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
     const due = reminderRef.current.due();
     say(due ? [...(Array.isArray(text) ? text : [text as Msg]), msg('ed.powerTip')] : text, due);
   };
-  /** After a finished change: the comment on what it joins (if comments are on), else `fallback`. */
-  const report = (before: ReturnType<typeof snapshot>, fallback: Text) => {
+  /** After a finished change: the comment on what it joins (if comments are on), else `fallback`; then `after`, if given. */
+  const report = (before: ReturnType<typeof snapshot>, fallback: Text, after?: Msg) => {
     const c = explainChange(circuit.breadboard, before, circuit.getParts(), io);
-    powerTip(c && comment?.(c) ? commentMsg(c) : fallback);
+    const text = c && comment?.(c) ? commentMsg(c) : fallback;
+    powerTip(after ? [...(Array.isArray(text) ? text : [text as Msg]), after] : text);
   };
 
   const chooseTool = (t: Tool) => {
@@ -99,7 +100,8 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
       setPointer(null);
       if (o.kind === 'moved') setSelectedId(o.partId);
       changed();
-      report(before, o.message);
+      // A new part leaves its tool chosen (only a move goes back to selecting): say how to go on or stop.
+      report(before, o.message, o.kind === 'placed' ? msg('ed.placeMore') : undefined);
     }
   };
 

@@ -82,7 +82,7 @@ export const en = {
   'boot.start': 'Pick a part and click holes to place it.',
   'boot.restored': 'Your last board was restored. The power is off: switch it on to test.',
   'boot.unrestorable': (p: { problem: StorageProblem }, f: Fmt) =>
-    `Your last board could not be restored: ${f.storage(p.problem)} Its data was kept aside, not deleted. Starting with an empty board.`,
+    `Your last board could not be loaded: ${f.storage(p.problem)} It was kept in the browser’s storage, but WireUp cannot open it. Only the last board that could not be loaded is kept. Starting with an empty board.`,
 
   // The parts tray
   'tray.aria': 'Parts and tools',

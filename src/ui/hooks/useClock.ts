@@ -73,8 +73,10 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
     return () => cancelAnimationFrame(raf);
   }, [engine]);
 
-  // Pure: the screen's own solve, recorded with the moment it describes. Its outputs are written back
-  // just after the screen updates (below), not during it.
+  // The screen's own solve, recorded with the moment it describes. Not pure: simulateBench draws random
+  // numbers for a chip's contents at power-up and to break ties in loops of gates (sim/bench.ts), so two
+  // solves of the same board can differ when either happens; otherwise the result depends only on the
+  // inputs. Its outputs are written back just after the screen updates (below), not during it.
   const solved = useMemo(
     () => ({
       moment: engine.moment,

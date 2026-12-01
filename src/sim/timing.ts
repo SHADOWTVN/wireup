@@ -9,7 +9,11 @@ import type { BenchResult } from './bench';
 
 /** Example values. */
 export const RELAY_TIMING = { pullInMs: 5, dropOutMs: 3 };
-/** A safety limit, so a fast oscillator can never freeze the page. */
+/**
+ * A limit on relay events in one advance. Relay delays already limit the events per frame (a relay
+ * moves at most once per 3 ms of clock), so this only guards against a bug that would create endless
+ * events at the same moment.
+ */
 const MAX_EVENTS_PER_ADVANCE = 20000;
 /** How much history the time graph keeps, in simulated ms. */
 export const TRACE_WINDOW_MS = 200;

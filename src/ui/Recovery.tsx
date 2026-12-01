@@ -56,7 +56,7 @@ export function errorMessage(error: unknown): string {
 
 /**
  * "Start with an empty board": move the autosave aside (kept under its own key, not deleted), then
- * reload. Without storage, or if that fails, it still reloads; the next start then explains.
+ * reload. Without storage it still reloads; if the autosave could not be moved, the same board loads again.
  */
 export function startEmptyBoard(store: KeyValueStore | null, reload: () => void): void {
   try {

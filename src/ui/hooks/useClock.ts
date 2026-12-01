@@ -6,9 +6,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { IoBoard, SwitchValues } from '../../board/ioboard';
 import type { Circuit } from '../../circuit/circuit';
-import { simulateBench, type BenchResult, type ChipMemories } from '../../sim/bench';
+import { simulateBench, type BenchResult } from '../../sim/bench';
 import type { TraceSample } from '../../sim/timing';
-import { createClockEngine, runFrame, type ClockEngine, type ClockNow, type Logic } from '../clockEngine';
+import { createClockEngine, runFrame, type ClockEngine, type ClockNow } from '../clockEngine';
 import type { TimeStore } from '../timeStore';
 
 export interface ClockInputs {
@@ -35,8 +35,6 @@ export interface Clock {
   forget(): void;
   /** Recent coil current of a relay, for the time graph. */
   trace(relayId: string): TraceSample[];
-  /** Where relays and chip outputs are now, for "what if" checks. */
-  snapshot(): { relays: Record<string, boolean>; logic: Logic; memory: ChipMemories };
 }
 
 export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Clock {
@@ -107,6 +105,5 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
     resetClock: engine.resetClock,
     forget: engine.forget,
     trace: engine.trace,
-    snapshot: () => ({ relays: engine.relays(), logic: engine.logic, memory: engine.memory }),
   };
 }

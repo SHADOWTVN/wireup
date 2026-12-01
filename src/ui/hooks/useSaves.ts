@@ -85,7 +85,9 @@ export function useSaves({ store, board, circuit, version, setup, say, onLoad }:
       a.href = url;
       a.download = exportFileName();
       a.click();
-      URL.revokeObjectURL(url);
+      // Revoke the link a little later: revoking it straight after the click can cancel the download
+      // in some browsers.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       const n = list.saves.length;
       say(msg('saves.exported', { n }));
     },

@@ -4,10 +4,11 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createBreadboard } from './board/breadboard';
-import { attachIoBoard, DEFAULT_SETUP, setupHoles, type IoSetup } from './board/ioboard';
+import type { IoSetup } from './board/ioboard';
 import { keypadSendingAfterSwitch } from './board/keypad';
 import { secondClickOptions } from './components/catalog';
 import { createTracker, type StepWhat } from './circuit/history';
+import { createWorkbench } from './circuit/workbench';
 import { snapshot } from './explain/commentary';
 import { commentMsg, EL_NAME, EN_NAME, getLang, loadLang, msg, saveLang, setLang, t, type Lang, type Text } from './i18n';
 import { Board, type Preview } from './ui/Board';
@@ -75,38 +76,22 @@ export function App() {
     setLangState(l);
   };
 
-  // The board restored from the last visit, with the I/O board attached in its setup.
+  // The board restored from the last visit, on the workbench with the I/O board in its setup.
   const [start] = useState(() => {
     const b = createBreadboard();
     const st = browserStore();
     const boot = bootCircuit(b, st);
-    /** The I/O board now: replaced when the setup changes. */
-    const bench = { io: attachIoBoard(b, boot.setup) };
-    return { board: b, store: st, boot, bench };
+    return { board: b, store: st, boot, bench: createWorkbench(boot.circuit, boot.setup) };
   });
   const { board, store, boot, bench } = start;
   const io = bench.io;
-  /** Take the I/O board off and put it back in `setup` (the parts must already fit). */
-  const reattach = (setup: IoSetup) => {
-    bench.io.detach();
-    bench.io = attachIoBoard(board, setup);
-  };
   const layout = useMemo(() => computeLayout(board), [board]);
   const connectors = useMemo(() => connectorDrawings(layout, io), [layout, io]);
   const circuit = boot.circuit;
 
   const [version, setVersion] = useState(0);
   /** Undo and redo; the history starts empty on each visit. */
-  const [history] = useState(() =>
-    createTracker({
-      state: () => ({ ...circuit.state(), setup: bench.io.setup }),
-      restore: (s) => {
-        bench.io.detach();
-        circuit.restore(s);
-        bench.io = attachIoBoard(board, s.setup ?? DEFAULT_SETUP);
-      },
-    }),
-  );
+  const [history] = useState(() => createTracker(bench));
   /** After any change to the circuit: record it for undo (named by `what`, or by what changed), and redraw. */
   const changed = (what?: StepWhat) => {
     history.note(what);
@@ -114,6 +99,13 @@ export function App() {
   };
   const [message, setMessage] = useState<{ text: Text; warn: boolean }>(boot.message);
   const say = (text: Text, warn = false) => setMessage({ text, warn });
+  /** After the whole board was replaced (loaded or cleared): the clock and the editor start over, and it is one undo step. */
+  const replaced = (what: StepWhat, text: Text) => {
+    clock.forget();
+    editor.reset();
+    changed(what);
+    say(text);
+  };
 
   const [powerOn, setPowerOn] = useState(false);
   const [hoverHole, setHoverHole] = useState<string | null>(null);
@@ -210,22 +202,16 @@ export function App() {
     setup: io.setup,
     say,
     onLoad: (save, name) => {
-      bench.io.detach();
-      circuit.load(save.parts);
-      bench.io = attachIoBoard(board, save.setup ?? DEFAULT_SETUP);
-      clock.forget();
-      editor.reset();
+      bench.load(save);
       setPowerOn(false);
-      changed({ kind: 'loaded', name });
-      say(msg('app.loaded', { name }));
+      replaced({ kind: 'loaded', name }, msg('app.loaded', { name }));
     },
   });
   /** Switch the I/O board's cables. Every part stays; refused if a part is in a hole the new connectors need. */
   const changeSetup = (setup: IoSetup) => {
     if (setup === io.setup) return;
-    const inTheWay = setupHoles(setup).filter((h) => circuit.occupantOf(h)?.kind === 'part');
-    if (inTheWay.length > 0) return say(msg('io.setupBlocked', { setup, holes: inTheWay.slice(0, 4), more: Math.max(0, inTheWay.length - 4) }), true);
-    reattach(setup);
+    const r = bench.switchSetup(setup);
+    if (!r.ok) return say(msg('io.setupBlocked', { setup, holes: r.inTheWay.slice(0, 4), more: Math.max(0, r.inTheWay.length - 4) }), true);
     if (setup === 'two-cables') setHexCardOpen(false);
     changed({ kind: 'setup', setup });
     say(msg('io.setupChanged', { setup, keypad: keypadSendingAfterSwitch(setup, ioSwitches.keypad.sent) }));
@@ -303,10 +289,7 @@ export function App() {
   const clearBoard = () => {
     if (parts.length === 0 || !window.confirm(t('app.confirmClear'))) return;
     circuit.clear();
-    clock.forget();
-    editor.reset();
-    changed({ kind: 'cleared' });
-    say(msg('app.cleared'));
+    replaced({ kind: 'cleared' }, msg('app.cleared'));
   };
 
   const nextUndo = history.nextUndo();

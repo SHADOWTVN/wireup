@@ -55,6 +55,25 @@ npm run preview     # serve the built site locally
 
 The built site in `dist/` uses relative paths, so it can be served from any folder, for example as a GitHub Pages project site.
 
+## How it works
+
+The code is in these folders, from the board up to the screen:
+
+- `src/board`: the breadboard (which holes are connected), the I/O board in its two setups, the keypad.
+- `src/components`: every part: its pins and footprint, and for each chip the logic of its datasheet's function table.
+- `src/circuit`: the parts placed on the board, the undo history, and the workbench (`workbench.ts`), which owns the board, its parts and the I/O board's setup. Switching the setup, loading a save and undo all go through it, because the I/O board's connectors must come off before parts move and go back on after.
+- `src/sim`: `engine.ts` solves the voltages and currents (nodal analysis, trying each LED off or on until the answer is consistent); `bench.ts` settles the chips and relays around it; `timing.ts` adds the relays' delays.
+- `src/explain`: the mistake checks and connection comments, as data.
+- `src/storage`: saves in the browser, and export and import.
+- `src/ui` and `src/App.tsx`: the screen (React) and the clock that runs time (`clockEngine.ts`); `src/i18n`: the two languages (all Greek text is in `el.ts`).
+
+Some decisions behind it:
+
+- **Chips are part of the electrical circuit.** An output driving 1 is a small resistance from the pin to the chip's own + pin, and driving 0, to its ground pin. It is solved with everything else, so an output into a short, into another output or into an LED is caught by the same calculation, and a chip without power drives nothing.
+- **A moment settles in rounds.** Solve, read every chip's inputs, change the outputs that differ, and solve again until nothing changes. After 6 rounds only one output changes per round, picked at random, so two gates racing each other settle one way or the other, as on a real bench.
+- **Relays are the only parts with time.** The clock moves them after their delays; a stretch of time without a relay event is one "moment", and the clock tells the screen once per moment, not at every tick.
+- **Warnings, comments and messages are data.** The simulator never writes text; the dictionaries (`src/i18n/en.ts` and `el.ts`) turn each one into English or Greek.
+
 ## Known limitations
 
 - **DC only.** The simulator solves voltages and currents at each moment. There are no capacitors, transistors or analog waveforms.
@@ -62,7 +81,7 @@ The built site in `dist/` uses relative paths, so it can be served from any fold
 - **Fast switching on screen.** The board shows the state at the end of each screen frame. Things that switch faster than the screen, like a buzzing relay, can look still. The time graph under Advanced shows what really happens.
 - **Illustrative parts.** The relay, the keypad, the hex display and the I/O board have no datasheet behind them. Their values and behaviour are illustrative examples, not checked against real hardware: the relay's coil resistance, pull-in and drop-out currents, 5 ms and 3 ms delays and footprint; its contacts, which are ideal (no resistance, bounce or current limit); the keypad's typing rules; and the I/O board's output strength and its inputs' pull-down.
 - **Simplified electrical values.** These are typical values, not taken from a specific part's datasheet: the LED model (one model for every colour), the logic thresholds, the chips' output resistance and the current above which an output counts as overloaded, the supply's 5 V and its overload limit, and the 220 Ω resistor (the only resistor value).
-- **Undefined inputs.** An input that is floating or between the logic thresholds reads as "undefined", and outputs that depend on it drive nothing. On a real chip a floating input is unpredictable: the datasheets say inputs must never be left floating.
+- **Undefined inputs.** An input that is floating or between the logic thresholds reads as "undefined", and outputs that depend on it drive nothing. One exception, while a circuit settles after a change: if an input is undefined only because the chip output driving it has not settled yet (a chip just placed, or a gate still deciding), the gate reading it keeps its last output meanwhile. On a real chip a floating input is unpredictable: the datasheets say inputs must never be left floating.
 - **Memory.** Latches (the 74HC4511's included), flip-flops and the RAM lose their contents when the power is switched off.
 - **Random outcomes.** Two things are decided at random, as on a real bench where they depend on tiny differences between parts. When a latch, a flip-flop, the 74HC4511 or the RAM is powered, its contents start random. When gates in a symmetric loop (two inverters feeding each other, say) race at power-up, which one wins is random. So the same board can behave differently after a reload. Everything else follows from the inputs.
 - **Settle limit.** At each moment the gates get up to 40 rounds to settle. A circuit that needs more, such as a very deep or wide chain of gates, can be reported as never settling.

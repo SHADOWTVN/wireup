@@ -87,7 +87,7 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
   // current moment; if a relay event started a new moment meanwhile, it is refused (and the screen
   // redraws for that moment anyway, since every new moment notifies).
   useEffect(() => {
-    engine.adopt(solved.moment, solved.result.logic, solved.result.memory);
+    engine.writeBack(solved.moment, solved.result.logic, solved.result.memory);
   }, [engine, solved]);
 
   return {

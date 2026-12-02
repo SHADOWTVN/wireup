@@ -1,15 +1,24 @@
 /**
- * The simulation clock without React: relays move after a delay, chips remember outputs, and time
- * runs at real time × speed, frame by frame. The time on screen goes to a TimeStore, so a clock update
- * redraws only what shows the time; the app hears from the clock (`onRelays`) at every relay event.
+ * The simulation clock without React. Time runs at real time × speed, frame by frame; relays move after
+ * their delays; chips carry their outputs and storage (latches, flip-flops, RAM) from one solve to the
+ * next. The time on screen goes to a TimeStore, so a clock tick redraws only what shows the time.
  *
- * Moments. A moment is a stretch of time with no relay event. The engine starts a new moment at every
- * relay event and at `forget()`, and only then: `moment` counts them, and every increase comes with
- * exactly one call to `onRelays`, so React redraws once per moment. A new way for the engine to start
- * a moment must also increase `moment` and notify.
+ * Two solves share the chips' state. The clock solves in its frames (`run`), and the screen solves again
+ * when React redraws (src/ui/hooks/useClock.ts), so an edit or a pressed switch shows at once. Both start
+ * from the carried outputs and storage, and both can change them: a latch stores what its inputs show.
+ * The screen's result is written back here (`writeBack`), so the next frame starts from what was shown.
  *
- * One write path. The chip outputs (`logic`) and storage (`memory`) carried from solve to solve live
- * here, private, and change only in `run()`, `forget()` and `adopt()`.
+ * Moments. The screen's solve can be out of date: React made it for the relay positions it had drawn,
+ * and a relay may have moved since. A moment is a stretch of time with no relay event; the engine starts
+ * a new one at every relay event and at `forget()`, and only then. `moment` counts them, and every new
+ * moment comes with exactly one call to `onRelays`, so React redraws once per moment. A screen solve is
+ * written back only if it was made in the current moment. An older one describes relay positions that no
+ * longer hold: writing it back would replace what the clock worked out after the relay moved with what
+ * the chips held before (a latch would lose the value the relay made it store). It is not needed either,
+ * since the new moment's redraw makes a fresh solve. A new way to start a moment must also count and notify.
+ *
+ * One write path. The carried outputs (`logic`) and storage (`memory`) live here, private, and change
+ * only in `run()`, `forget()` and `writeBack()`.
  *
  * The same-moment rule. Re-solving a settled moment (an edit, a switch, a frame with a relay pending
  * but not yet due) leaves `logic` and `memory` as they were, because a chip's behaviour depends only on
@@ -19,12 +28,11 @@
  */
 import type { IoBoard, SwitchValues } from '../board/ioboard';
 import type { Circuit } from '../circuit/circuit';
-import type { OutputDrive } from '../components/catalog';
+import type { ChipOutputs, OutputDrive } from '../components/catalog';
 import { simulateBench, type ChipMemories } from '../sim/bench';
 import { advance, createTimeState, hasPending, relayPositions, resetClock, type TimeState, type TraceSample } from '../sim/timing';
 import { createTimeStore, type TimeStore } from './timeStore';
 
-export type Logic = Record<string, Record<string, OutputDrive>>;
 /** Read-only views of the carried state: only the engine changes it. */
 export type ReadonlyLogic = Readonly<Record<string, Readonly<Record<string, OutputDrive>>>>;
 export type ReadonlyMemories = Readonly<ChipMemories>;
@@ -42,16 +50,16 @@ export interface ClockNow {
 export interface ClockEngine {
   /** The time on screen. */
   time: TimeStore;
-  /** Chip outputs and memories, carried from one solve to the next (read only: see adopt). */
+  /** Chip outputs and storage, carried from one solve to the next (read only: see writeBack). */
   readonly logic: ReadonlyLogic;
   readonly memory: ReadonlyMemories;
   /** How many moments the engine has started: one per relay event and per forget(). */
   readonly moment: number;
   /**
-   * The write-back from the screen's own solve: take `logic` and `memory` only if they describe the
-   * engine's current moment (`fromMoment` is still `moment`). Returns whether they were taken.
+   * The screen's own solve, written back: `logic` and `memory` are taken only if the solve was made in the
+   * current moment (`madeInMoment` is still `moment`). Returns whether they were taken.
    */
-  adopt(fromMoment: number, logic: Logic, memory: ChipMemories): boolean;
+  writeBack(madeInMoment: number, logic: ChipOutputs, memory: ChipMemories): boolean;
   /** Something changed that the clock must react to (an edit, the power, a switch). */
   markDirty(): void;
   /** Start counting real time from `now` (ms). */
@@ -83,7 +91,7 @@ export function createClockEngine(now: () => ClockNow, onRelays: (relays: Record
   let last = 0;
   let lastShown = 0;
   const time = createTimeStore();
-  let logic: Logic = {};
+  let logic: ChipOutputs = {};
   let memory: ChipMemories = {};
   let moment = 0;
 
@@ -104,9 +112,9 @@ export function createClockEngine(now: () => ClockNow, onRelays: (relays: Record
     get moment() {
       return moment;
     },
-    adopt: (fromMoment, nextLogic, nextMemory) => {
-      // The screen's result becomes the engine's state only if it describes the engine's current moment.
-      if (fromMoment !== moment) return false;
+    writeBack: (madeInMoment, nextLogic, nextMemory) => {
+      // Made before the last relay event: out of date (see "Moments" above).
+      if (madeInMoment !== moment) return false;
       logic = nextLogic;
       memory = nextMemory;
       return true;

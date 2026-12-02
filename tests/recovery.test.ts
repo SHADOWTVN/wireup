@@ -82,9 +82,12 @@ describe('the screen', () => {
   });
 
   it('the texts come from the dictionaries, every one in both languages', () => {
-    expect(recoveryTexts('en')['recover.reload']).toBe(en['recover.reload']);
-    expect(recoveryTexts('el')['recover.details']).toBe(el['recover.details']);
-    for (const lang of ['en', 'el'] as const) expect(Object.values(recoveryTexts(lang)).every((s) => s.length > 0)).toBe(true);
+    for (const [lang, dict] of [['en', en], ['el', el]] as const) {
+      const texts = recoveryTexts(lang);
+      expect(Object.keys(texts)).toHaveLength(5);
+      for (const [key, text] of Object.entries(texts)) expect(text, `${lang} ${key}`).toBe(dict[key as keyof typeof en]);
+      expect(Object.values(texts).every((s) => s.length > 0)).toBe(true);
+    }
     expect(recoveryTexts('el')['recover.title']).not.toBe(recoveryTexts('en')['recover.title']);
   });
 

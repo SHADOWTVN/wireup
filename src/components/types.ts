@@ -33,6 +33,8 @@ export type Level = 0 | 1 | 'X';
 
 /** What a logic output does: drive 0 or 1, or drive nothing ('Z'). */
 export type OutputDrive = '0' | '1' | 'Z';
+/** What each chip's output pins drive, by chip id and pin: carried from one solve to the next. */
+export type ChipOutputs = Record<string, Record<string, OutputDrive>>;
 
 export interface Gate {
   /** Gate number: the channel number in the datasheet's pin names (1A, 1B, 1Y is gate 1). */
@@ -133,7 +135,7 @@ export interface RelayInfo {
 /** Extra information some parts need to produce their elements. */
 export interface ElementContext {
   /** For chips: what each output pin currently drives. */
-  logicOutputs?: Record<string, Record<string, OutputDrive>>;
+  logicOutputs?: ChipOutputs;
   /** For relays: true while the coil holds the armature in. */
   relayStates?: Record<string, boolean>;
 }

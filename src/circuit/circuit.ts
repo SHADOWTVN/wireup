@@ -1,6 +1,6 @@
 /** The circuit you have built: which parts are in which holes, turned into a netlist for the engine. */
 import type { Breadboard, Reservation } from '../board/breadboard';
-import { coveredHoles, footprintProblem, getType, pinsFromClicks, PlacementError, type ComponentType, type OutputDrive, type Part, type PartProps, type PlacementProblem } from '../components/catalog';
+import { coveredHoles, footprintProblem, getType, pinsFromClicks, PlacementError, type ChipOutputs, type ComponentType, type Part, type PartProps, type PlacementProblem } from '../components/catalog';
 import type { Element, Netlist } from '../sim/netlist';
 
 /** A placed part in saveable form: all `pins`, or for a chip just `at`, the hole for its upper-left (highest-numbered) pin. */
@@ -37,7 +37,7 @@ export interface NetlistOptions {
   /** "What if" values, e.g. { 'microswitch-1': { pressed: true } }, without changing the circuit. */
   overrides?: Record<string, PartProps>;
   /** For chips: what each output pin drives (computed by sim/bench.ts). */
-  logicOutputs?: Record<string, Record<string, OutputDrive>>;
+  logicOutputs?: ChipOutputs;
   /** Elements from fixed equipment, such as the I/O board. */
   extraElements?: Element[];
   /** For relays: true while energized (computed by sim/bench.ts). */

@@ -1,8 +1,8 @@
 /** Start-up: restoring the autosaved board in its own I/O board setup, or explaining why it cannot be restored. */
 import { describe, expect, it } from 'vitest';
 import { createBreadboard } from '../src/board/breadboard';
-import { attachIoBoard } from '../src/board/ioboard';
 import { createCircuit } from '../src/circuit/circuit';
+import { createWorkbench } from '../src/circuit/workbench';
 import { makeSave } from '../src/storage/format';
 import { AUTOSAVE_KEY, UNRESTORABLE_KEY } from '../src/storage/store';
 import { bootCircuit } from '../src/ui/boot';
@@ -21,11 +21,10 @@ function memoryStore(start: Record<string, string> = {}) {
 
 const T = new Date('2026-12-01T10:00:00Z');
 
-/** Start the app's way: restore onto a bare breadboard, then attach the I/O board in the setup it returns. */
+/** Start the app's way: restore onto a bare breadboard, then set up the workbench in the setup it returns. */
 function start(store: ReturnType<typeof memoryStore> | null) {
-  const board = createBreadboard();
-  const boot = bootCircuit(board, store);
-  attachIoBoard(board, boot.setup);
+  const boot = bootCircuit(createBreadboard(), store);
+  createWorkbench(boot.circuit, boot.setup);
   return { ...boot, text: say(boot.message.text) };
 }
 
@@ -41,7 +40,7 @@ describe('a valid autosave', () => {
     const boot = start(store);
     expect(boot.setup).toBe('three-cables');
     expect(boot.circuit.state().parts.map((p) => [p.type, p.pins])).toEqual(saved.parts.map((p) => [p.type, p.pins]));
-    // With the I/O board attached as the app does, the wire still owns its hole: no connector sits on it.
+    // With the workbench set up as the app does, the wire still owns its hole: no connector sits on it.
     expect(boot.circuit.occupantOf('M1.A19')?.kind).toBe('part');
     expect(boot.text).toBe('Your last board was restored. The power is off: switch it on to test.');
     expect(boot.message.warn).toBe(false);

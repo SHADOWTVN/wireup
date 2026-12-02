@@ -14,15 +14,6 @@ const KEYS = ['recover.title', 'recover.body', 'recover.startEmpty', 'recover.re
 type RecoveryKey = (typeof KEYS)[number];
 export type RecoveryTexts = Record<RecoveryKey, string>;
 
-/** The English texts, written out here too, for when even the dictionaries cannot be read. */
-const FALLBACK: RecoveryTexts = {
-  'recover.title': 'Something went wrong',
-  'recover.body': 'WireUp stopped because of an error. Your board was kept.',
-  'recover.startEmpty': 'Start with an empty board',
-  'recover.reload': 'Reload',
-  'recover.details': 'Technical details',
-};
-
 /** The language saved in `store` ('el' or 'en'); English if there is none or it cannot be read. */
 export function savedLang(store: Pick<KeyValueStore, 'getItem'> | null): Lang {
   try {
@@ -32,15 +23,14 @@ export function savedLang(store: Pick<KeyValueStore, 'getItem'> | null): Lang {
   }
 }
 
-/** The screen's texts in `lang`; any text that cannot be found is English. */
+/**
+ * The screen's texts in `lang`, from the dictionaries. They are imported by this file, so they are there
+ * whenever this screen is; the typecheck makes sure each text exists, in both languages.
+ */
 export function recoveryTexts(lang: Lang): RecoveryTexts {
-  const out = { ...FALLBACK };
-  try {
-    const dict = (lang === 'el' ? el : en) as unknown as Record<string, unknown>;
-    for (const k of KEYS) if (typeof dict[k] === 'string') out[k] = dict[k] as string;
-  } catch {
-    // keep English
-  }
+  const dict = lang === 'el' ? el : en;
+  const out = {} as RecoveryTexts;
+  for (const k of KEYS) out[k] = dict[k];
   return out;
 }
 

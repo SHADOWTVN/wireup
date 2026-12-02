@@ -88,3 +88,21 @@ describe.each(NAMES)('a save named %j behaves like any other name', (name) => {
     expect(({} as Record<string, unknown>).parts).toBeUndefined();
   });
 });
+
+describe('the stored format', () => {
+  it('is one JSON object keyed by name, as earlier versions wrote it: such a list reads back, "__proto__" included', () => {
+    const save = (n: number, name: string) => ({ ...makeSave(boardWith(n), name, T), name });
+    // Written by hand, as text, the way the list has always been stored.
+    const text = `{"__proto__":${JSON.stringify(save(1, '__proto__'))},"Other":${JSON.stringify(save(2, 'Other'))}}`;
+    const data = new Map([[SAVES_KEY, text]]);
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+    expect(listSaves(store).saves.map((x) => [x.name, x.partCount]).sort()).toEqual([['Other', 2], ['__proto__', 1]]);
+    const loaded = loadNamed(store, '__proto__', freshCircuit().breadboard);
+    expect(loaded.ok && loaded.value.parts.length).toBe(1);
+    // A change writes the same shape back: the untouched entries exactly as they were.
+    expect(saveNamed(store, save(3, 'New')).ok).toBe(true);
+    const after = JSON.parse(data.get(SAVES_KEY) as string) as Record<string, unknown>;
+    expect(Object.keys(after).sort()).toEqual(['New', 'Other', '__proto__']);
+    expect(JSON.stringify(after.__proto__)).toBe(JSON.stringify(save(1, '__proto__')));
+  });
+});

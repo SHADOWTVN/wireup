@@ -1,7 +1,11 @@
 /**
  * Content scan: no course material or attribution text in src/, tests/, root files and dist/ (after a build).
  * Greek letters only in src/i18n/el.ts (and in dist/, which contains it). Patterns are built from fragments,
- * so this file can scan itself.
+ * so this file can scan itself. A second, private list of identifiers is checked too (see below).
+ *
+ * Where it runs: the workflow sets WIREUP_SCAN_CONTEXT. In a trusted run (this repository) the build and
+ * the private list are required, and a missing one fails; a pull request from a fork gets no secrets, so
+ * there the list is skipped. Locally both are optional; `npm run scan:private` requires the list anywhere.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -10,7 +14,8 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(__dirname, '..');
 const j = (...parts: string[]) => parts.join('');
 /** The only file allowed to contain Greek letters. */
-const GREEK_FILE = join('src', 'i18n', 'el.ts');
+const GREEK_FILE = 'src/i18n/el.ts';
+const isGreekFile = (name: string) => name === GREEK_FILE;
 
 /** Words and patterns that must never appear (case-insensitive). */
 const BANNED: { name: string; re: RegExp }[] = [
@@ -51,6 +56,9 @@ function filesUnder(dir: string): string[] {
   });
 }
 
+/** A path relative to the project, with forward slashes on every system. */
+const rel = (file: string) => relative(ROOT, file).split(sep).join('/');
+
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 /** An image or other binary file (a NUL byte, as in every PNG): not read as text. Images are checked by pngTextChunks. */
 const isBinary = (file: string) => readFileSync(file).includes(0);
@@ -74,13 +82,13 @@ function scan(files: string[], greekAllowed: (file: string) => boolean): string[
   const hits: string[] = [];
   for (const file of files) {
     if (isBinary(file)) continue;
-    const rel = relative(ROOT, file);
-    const rules = greekAllowed(rel) ? BANNED : [...BANNED, GREEK_LETTER];
+    const name = rel(file);
+    const rules = greekAllowed(name) ? BANNED : [...BANNED, GREEK_LETTER];
     const lines = readFileSync(file, 'utf8').split('\n');
     lines.forEach((line, i) => {
-      for (const { name, re } of rules) {
+      for (const { name: rule, re } of rules) {
         const m = line.match(re);
-        if (m) hits.push(`${rel}:${i + 1}: ${name} (“${line.slice(Math.max(0, (m.index ?? 0) - 20), (m.index ?? 0) + 40).trim()}”)`);
+        if (m) hits.push(`${name}:${i + 1}: ${rule} (“${line.slice(Math.max(0, (m.index ?? 0) - 20), (m.index ?? 0) + 40).trim()}”)`);
       }
     });
   }
@@ -146,36 +154,35 @@ function privatePlan(context: string | undefined, text: string | null, required 
 }
 
 /** Private matches in one file, as "pattern N: file:line" only: never the pattern or the text it matched. */
-function privateHits(rel: string, text: string, patterns: RegExp[]): string[] {
+function privateHits(name: string, text: string, patterns: RegExp[]): string[] {
   const hits: string[] = [];
   text.split('\n').forEach((line, i) => {
     patterns.forEach((re, k) => {
-      if (line.search(re) >= 0) hits.push(`pattern ${k + 1}: ${rel}:${i + 1}`);
+      if (line.search(re) >= 0) hits.push(`pattern ${k + 1}: ${name}:${i + 1}`);
     });
   });
   return hits;
 }
 
-const PLAN = privatePlan(CONTEXT, process.env.WIREUP_SCAN_PATTERNS || (existsSync(PRIVATE_FILE) ? readFileSync(PRIVATE_FILE, 'utf8') : null), process.env.WIREUP_SCAN_REQUIRED === '1');
+const PLAN = privatePlan(
+  CONTEXT,
+  process.env.WIREUP_SCAN_PATTERNS || (existsSync(PRIVATE_FILE) ? readFileSync(PRIVATE_FILE, 'utf8') : null),
+  process.env.WIREUP_SCAN_REQUIRED === '1',
+);
 /** dist/ checks may skip without a build only locally or in a fork: in a trusted run the build comes first. */
 const HAS_DIST = existsSync(join(ROOT, 'dist'));
 const SKIP_DIST = !HAS_DIST && CONTEXT !== 'trusted';
 const NO_DIST = SKIP_DIST ? ' (skipped: no dist/ build)' : '';
 
 describe('content scan', () => {
-  it('finds no banned words in the source, tests, page, package and README; Greek letters only in el.ts', () => {
-    for (const f of ['index.html', 'package.json', 'README.md', GREEK_FILE]) expect(existsSync(join(ROOT, f)), f).toBe(true);
-    expect(scan(sourceFiles(), (rel) => rel === GREEK_FILE || rel.split(sep).join('/') === 'src/i18n/el.ts')).toEqual([]);
-  });
-
-  it('scans README.md, index.html, package.json and LICENSE with the same rules: each must exist, none may be skipped', () => {
-    const published = ['README.md', 'index.html', 'package.json', 'LICENSE'];
-    const scanned = sourceFiles().map((f) => relative(ROOT, f).split(sep).join('/'));
-    for (const f of published) {
+  it('finds no banned words in the source, tests, page, package, README and LICENSE; Greek letters only in el.ts', () => {
+    // The published files must exist and be among those scanned: a missing one would pass unnoticed.
+    const scanned = sourceFiles().map(rel);
+    for (const f of ['README.md', 'index.html', 'package.json', 'LICENSE', GREEK_FILE]) {
       expect(existsSync(join(ROOT, f)), f).toBe(true);
       expect(scanned, f).toContain(f);
     }
-    expect(scan(published.map((f) => join(ROOT, f)), () => false)).toEqual([]);
+    expect(scan(sourceFiles(), isGreekFile)).toEqual([]);
   });
 
   it('images: the preview PNG is a real 1200×630 PNG under 300 KB, skipped as text, with no text chunks (in public/ and dist/)', () => {
@@ -186,8 +193,7 @@ describe('content scan', () => {
     expect(data.length).toBeLessThan(300 * 1024);
     expect(isBinary(png)).toBe(true);
     const images = [...filesUnder(join(ROOT, 'public')), ...filesUnder(join(ROOT, 'dist'))].filter((f) => f.endsWith('.png'));
-    for (const f of images) expect(pngTextChunks(f), relative(ROOT, f)).toEqual([]);
-    expect(() => scan(images, () => false)).not.toThrow();
+    for (const f of images) expect(pngTextChunks(f), rel(f)).toEqual([]);
     expect(scan(images, () => false)).toEqual([]);
   });
 
@@ -205,10 +211,9 @@ describe('content scan', () => {
   });
 
   it('allows Greek letters in el.ts only, and still bans course words there', () => {
-    const el = readFileSync(join(ROOT, GREEK_FILE), 'utf8');
-    expect(GREEK_LETTER.re.test(el)).toBe(true);
-    const others = sourceFiles().filter((f) => relative(ROOT, f).split(sep).join('/') !== 'src/i18n/el.ts');
-    expect(others.filter((f) => !isBinary(f) && GREEK_LETTER.re.test(readFileSync(f, 'utf8'))).map((f) => relative(ROOT, f))).toEqual([]);
+    expect(GREEK_LETTER.re.test(readFileSync(join(ROOT, GREEK_FILE), 'utf8'))).toBe(true);
+    const others = sourceFiles().filter((f) => !isGreekFile(rel(f)) && !isBinary(f));
+    expect(others.filter((f) => GREEK_LETTER.re.test(readFileSync(f, 'utf8'))).map(rel)).toEqual([]);
   });
 
   it.skipIf(SKIP_DIST)(`finds no banned words in the build (dist/); Greek letters are expected there${NO_DIST}`, () => {
@@ -235,7 +240,7 @@ describe('private identifier scan', () => {
     if (PLAN.action === 'fail') throw new Error(PLAN.reason);
     if (PLAN.action !== 'run') return;
     const files = [...sourceFiles(), ...filesUnder(join(ROOT, 'dist'))].filter((f) => !isBinary(f));
-    expect(files.flatMap((f) => privateHits(relative(ROOT, f).split(sep).join('/'), readFileSync(f, 'utf8'), PLAN.patterns))).toEqual([]);
+    expect(files.flatMap((f) => privateHits(rel(f), readFileSync(f, 'utf8'), PLAN.patterns))).toEqual([]);
   });
 
   it('decides from the context and the list: trusted without a list fails, a fork or a local run skips, an invalid list always fails', () => {

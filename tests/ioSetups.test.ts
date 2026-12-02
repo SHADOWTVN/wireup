@@ -1,9 +1,10 @@
 /** The I/O board's two cable setups: connectors, comments, warnings, hover text, saves and undo. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { keypadSendingAfterSwitch } from '../src/board/keypad';
-import { attachIoBoard, CONNECTOR_TABLE, connectedSwitches, setupConnects, setupContents, setupHoles, type IoBoard, type IoSetup } from '../src/board/ioboard';
+import { CONNECTOR_TABLE, connectedSwitches, setupConnects, setupContents, setupHoles, type IoBoard, type IoSetup } from '../src/board/ioboard';
 import type { Circuit } from '../src/circuit/circuit';
 import { createTracker } from '../src/circuit/history';
+import { createWorkbench } from '../src/circuit/workbench';
 import { pinsFromClicks, PlacementError, type ComponentType } from '../src/components/catalog';
 import { explainChange, snapshot } from '../src/explain/commentary';
 import { findings, type WarningCode } from '../src/explain/warnings';
@@ -192,22 +193,12 @@ describe('switching the setup', () => {
   });
 
   it('keeps every part, is one undo step, and undo puts the connectors back', () => {
-    const board = freshCircuit().breadboard;
-    const c = freshCircuit();
-    void board;
-    const bench = { io: attachIoBoard(c.breadboard, 'two-cables') };
-    const h = createTracker({
-      state: () => ({ ...c.state(), setup: bench.io.setup }),
-      restore: (s) => {
-        bench.io.detach();
-        c.restore(s);
-        bench.io = attachIoBoard(c.breadboard, s.setup ?? 'two-cables');
-      },
-    });
+    const bench = createWorkbench(freshCircuit(), 'two-cables');
+    const c = bench.circuit;
+    const h = createTracker(bench);
     addWire(c, 'M1.C10', 'M3.A10'); // on switch A's column with 2 cables
     h.note();
-    bench.io.detach();
-    bench.io = attachIoBoard(c.breadboard, 'three-cables');
+    expect(bench.switchSetup('three-cables')).toEqual({ ok: true });
     expect(h.note({ kind: 'setup', setup: 'three-cables' })).toBe(true);
     expect(c.getParts()).toHaveLength(1);
     expect(c.occupantOf('M1.A30')?.kind).toBe('fixed');

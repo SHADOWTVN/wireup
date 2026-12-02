@@ -252,7 +252,7 @@ describe('an error inside a frame', () => {
 
 /**
  * Moments, notifications and the write-back guard. A moment starts with a relay event (or forget);
- * each one is reported to React exactly once, and the memo's result is adopted only for the current moment.
+ * each one is reported to React exactly once, and the screen's solve is written back only in the current moment.
  */
 describe('moments: every relay event reaches the screen', () => {
   /** A clock counting notifications and moment increases per frame. */
@@ -314,7 +314,7 @@ describe('moments: every relay event reaches the screen', () => {
     expect([w.notes() - n0, w.engine.moment - m0]).toEqual([1, 1]);
   });
 
-  it('adopt: an older moment is refused and changes nothing; the current one is accepted; after forget(), an old one is refused', () => {
+  it('writeBack: an older moment is refused and changes nothing; the current one is accepted; after forget(), an old one is refused', () => {
     const { c, io } = buzzer();
     const w = watched(c, io);
     w.frame();
@@ -323,15 +323,15 @@ describe('moments: every relay event reaches the screen', () => {
     w.frame(); // a buzz event: a new moment
     expect(w.engine.moment).toBe(old + 1);
     const before = [w.engine.logic, w.engine.memory];
-    expect(w.engine.adopt(old, {}, {})).toBe(false);
+    expect(w.engine.writeBack(old, {}, {})).toBe(false);
     expect([w.engine.logic, w.engine.memory]).toEqual(before);
     expect([w.engine.logic, w.engine.memory]).not.toBe(kept);
     const mine = { x: { '1': '1' as const } };
-    expect(w.engine.adopt(w.engine.moment, mine, {})).toBe(true);
+    expect(w.engine.writeBack(w.engine.moment, mine, {})).toBe(true);
     expect(w.engine.logic).toBe(mine);
     const current = w.engine.moment;
     w.engine.forget();
-    expect(w.engine.adopt(current, mine, {})).toBe(false);
+    expect(w.engine.writeBack(current, mine, {})).toBe(false);
     expect(w.engine.logic).toEqual({});
   });
 
@@ -351,7 +351,7 @@ describe('moments: every relay event reaches the screen', () => {
     track(() => w.frame());
     const [n1, m1] = [w.notes(), w.engine.moment];
     w.engine.resetClock();
-    w.engine.adopt(m1 - 1, {}, {});
+    w.engine.writeBack(m1 - 1, {}, {});
     expect([w.notes(), w.engine.moment]).toEqual([n1, m1]);
     track(() => w.engine.forget());
     w.now.paused = true;

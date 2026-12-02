@@ -1,11 +1,9 @@
-/** The hex display's info panel content in the current language; no React, so it can be tested. */
+/** The hex display card's content. */
 import { CONNECTOR_TABLE, IO_PLACEMENT } from '../board/ioboard';
 import { t } from '../i18n';
 
 export interface HexCardPin {
-  /** The label strip's name, 15 to 0. */
   bit: number;
-  /** The first breadboard hole of its column, e.g. M1.A47. */
   hole: string;
   role: string;
 }

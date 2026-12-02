@@ -1,26 +1,18 @@
-/**
- * Time: only relays have delays. The clock jumps from one relay event to the next: solve with relays
- * held, compare each coil current with its thresholds, and move a relay once its delay has passed
- * (cancelled if the current changes back). Example values: pull-in 5 ms, drop-out 3 ms.
- */
+/** Relay timing: the clock jumps from one relay event to the next. */
 import type { Circuit } from '../circuit/circuit';
 import { getType, type RelayInfo } from '../components/catalog';
 import type { BenchResult } from './bench';
 
 /** Example values. */
 export const RELAY_TIMING = { pullInMs: 5, dropOutMs: 3 };
-/**
- * A limit on relay events in one advance. Relay delays already limit the events per frame (a relay
- * moves at most once per 3 ms of clock), so this only guards against a bug that would create endless
- * events at the same moment.
- */
+/** Guards against endless events from a bug. */
 const MAX_EVENTS_PER_ADVANCE = 20000;
-/** How much history the time graph keeps, in simulated ms. */
+/** In simulated ms. */
 export const TRACE_WINDOW_MS = 200;
 
 export interface RelayClock {
   energized: boolean;
-  /** When the armature will move, in ms; null if it is not about to move. */
+  /** Null if it is not about to move. */
   pendingAt: number | null;
 }
 
@@ -31,10 +23,8 @@ export interface TraceSample {
 }
 
 export interface TimeState {
-  /** Simulated time, in ms. */
   t: number;
   relays: Record<string, RelayClock>;
-  /** Recent coil current of each relay, for the time graph. */
   trace: Record<string, TraceSample[]>;
 }
 
@@ -48,7 +38,6 @@ export function createTimeState(): TimeState {
   return { t: 0, relays: {}, trace: {} };
 }
 
-/** Each relay's position, as the bench needs it. */
 export function relayPositions(st: TimeState): Record<string, boolean> {
   return Object.fromEntries(Object.entries(st.relays).map(([id, r]) => [id, r.energized]));
 }
@@ -57,7 +46,7 @@ export function hasPending(st: TimeState): boolean {
   return Object.values(st.relays).some((r) => r.pendingAt !== null);
 }
 
-/** Start the clock again from 0 without changing anything physical. */
+/** Without changing anything physical. */
 export function resetClock(st: TimeState): void {
   for (const r of Object.values(st.relays)) if (r.pendingAt !== null) r.pendingAt -= st.t;
   st.t = 0;
@@ -73,18 +62,18 @@ function record(st: TimeState, id: string, currentA: number, energized: boolean)
   } else if (!last || last.currentA !== currentA || last.energized !== energized) {
     list.push({ t: st.t, currentA, energized });
   }
-  // Keep one sample before the window, so the graph knows the value at its left edge.
+  // One sample before the window, for its left edge.
   while (list.length > 2 && list[1].t < st.t - TRACE_WINDOW_MS) list.shift();
 }
 
-/** Run the clock forward to targetT (ms), solving with relays held; returns the end result and every relay move. */
+/** Solves with relays held. */
 export function advance(
   st: TimeState,
   circuit: Circuit,
   targetT: number,
   solve: (relays: Record<string, boolean>) => BenchResult,
 ): { result: BenchResult; events: RelayEvent[] } {
-  // Keep the clock's relays in step with the circuit: new relays start released.
+  // New relays start released.
   const ids = circuit.getParts().filter((p) => getType(p.type).relay).map((p) => p.id);
   for (const id of Object.keys(st.relays)) {
     if (!ids.includes(id)) {

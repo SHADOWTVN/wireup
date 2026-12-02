@@ -1,11 +1,10 @@
-/** What every logic chip shares: pin roles and output elements. */
+/** Shared by every logic chip. */
 import type { Element } from '../../sim/netlist';
 import { chipBlocks, type ChipInfo, type ElementContext, type Part, type PinRole } from '../types';
 
-/** Example value, not from a datasheet: each output is 50 ohms to the chip's own + pin (1) or ground pin (0). */
+/** Example value, not from a datasheet. */
 export const EXAMPLE_OUTPUT_OHMS = 50;
 
-/** What each pin does: from the chip's own list, or worked out from its gates. */
 export function chipPinRoles(info: ChipInfo): Record<string, PinRole> {
   const roles: Record<string, PinRole> = { ...(info.pinRoles ?? {}) };
   for (const g of info.gates ?? []) {
@@ -18,13 +17,13 @@ export function chipPinRoles(info: ChipInfo): Record<string, PinRole> {
   return roles;
 }
 
-/** Elements for a chip's outputs: each driven pin connects to the chip's own + or ground pin. */
+/** Driven outputs as resistances to the chip's own power pins. */
 export function chipElements(info: ChipInfo, part: Part, nodeOf: Record<string, string>, ctx?: ElementContext): Element[] {
   const outs = ctx?.logicOutputs?.[part.id] ?? {};
   const els: Element[] = [];
   for (const pin of chipBlocks(info).flatMap((b) => b.outputs)) {
     const drive = outs[pin];
-    if (drive !== '0' && drive !== '1') continue; // 'Z' or not computed yet: not driving
+    if (drive !== '0' && drive !== '1') continue;
     els.push({
       id: `${part.id}:out${pin}`,
       kind: 'resistor',

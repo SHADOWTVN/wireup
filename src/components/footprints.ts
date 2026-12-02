@@ -1,4 +1,4 @@
-/** Placement rules: where each part's pins may go, and how clicks become pins. */
+/** Placement rules: how clicks become pins. */
 import { BOTTOM_ROWS, TOP_ROWS, type Breadboard } from '../board/breadboard';
 import { getType } from './registry';
 import type { ComponentDef, ComponentType, PlacementProblem } from './types';
@@ -17,15 +17,12 @@ function lineFits(def: ComponentDef, pins: Record<string, string>, board: Breadb
   );
 }
 
-/**
- * A chip straddles the channel, notch on the left: pins 1-7 along row F left to right, 8-14 along row E
- * right to left. A wide (0.6-inch) chip has its pins in rows H and D, and its body covers E, F and G.
- */
+/** A wide chip uses rows H and D. */
 export function dipRows(wide = false): { lower: string; upper: string } {
   return wide ? { lower: BOTTOM_ROWS[2], upper: TOP_ROWS[TOP_ROWS.length - 2] } : { lower: BOTTOM_ROWS[0], upper: TOP_ROWS[TOP_ROWS.length - 1] };
 }
 
-/** A chip is placed by its upper-left (highest-numbered) pin; it extends to the right, pin 1 below the clicked hole. */
+/** Placed by its upper-left (highest-numbered) pin. */
 function dipPins(upperLeft: string, board: Breadboard, pinsPerSide: number, wide = false): ClickResult {
   const n = 2 * pinsPerSide;
   const h = board.getHole(upperLeft);
@@ -42,7 +39,6 @@ function dipPins(upperLeft: string, board: Breadboard, pinsPerSide: number, wide
   return { status: 'ok', pins };
 }
 
-/** The holes under a placed part's body, where no lead can go (only a wide chip has any). */
 export function coveredHoles(type: ComponentType, pins: Record<string, string>, board: Breadboard): string[] {
   const def = getType(type);
   if (def.footprint.kind !== 'dip' || !def.footprint.wide) return [];
@@ -56,11 +52,7 @@ export function coveredHoles(type: ComponentType, pins: Record<string, string>, 
   return out;
 }
 
-/**
- * A relay sits in rows E and F, next to the channel, coil on the left
- * (example footprint, see relay.ts). Click either coil pin; the rest follows
- * at +6, +8 and +10 columns.
- */
+/** Example footprint. */
 function relayPins(firstHole: string, board: Breadboard): ClickResult {
   const h = board.getHole(firstHole);
   const upper = TOP_ROWS[TOP_ROWS.length - 1];
@@ -81,7 +73,6 @@ function relayPins(firstHole: string, board: Breadboard): ClickResult {
   };
 }
 
-/** Why the pins don't fit the part's footprint, or null. */
 export function footprintProblem(type: ComponentType, pins: Record<string, string>, board: Breadboard): PlacementProblem | null {
   const def = getType(type);
   if (def.footprint.kind === 'relay') {
@@ -107,7 +98,6 @@ export type ClickResult =
   | { status: 'error'; problem: PlacementProblem }
   | { status: 'ok'; pins: Record<string, string> };
 
-/** Given the holes clicked so far, work out the part's pins. */
 export function pinsFromClicks(type: ComponentType, clicks: string[], board: Breadboard): ClickResult {
   const def = getType(type);
   if (def.footprint.kind === 'dip') {
@@ -120,7 +110,7 @@ export function pinsFromClicks(type: ComponentType, clicks: string[], board: Bre
     def.pins.forEach((p, i) => (pins[p] = clicks[i]));
     return { status: 'ok', pins };
   }
-  // 'line': first click = first pin, second click sets the direction.
+  // The second click sets the direction.
   if (clicks.length < 2) return { status: 'need-more' };
   const s = def.footprint.spacing;
   const dir = DIRECTIONS.find(([dr, dc]) => board.stepHole(clicks[0], dr * s, dc * s) === clicks[1]);
@@ -137,7 +127,6 @@ export function pinsFromClicks(type: ComponentType, clicks: string[], board: Bre
   return { status: 'ok', pins };
 }
 
-/** Holes that could be the second click of a 'line' part, given the first. */
 export function secondClickOptions(type: ComponentType, firstHole: string, board: Breadboard): string[] {
   const def = getType(type);
   if (def.footprint.kind !== 'line') return [];

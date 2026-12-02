@@ -1,4 +1,4 @@
-/** The registry: every part type, looked up by name. */
+/** Every part type, by name. */
 import { gateChips } from './chips/gates';
 import { ic4511Chip } from './chips/ic4511';
 import { ic74283Chip } from './chips/ic74283';

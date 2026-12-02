@@ -1,4 +1,4 @@
-/** Editing the board: tools, placing, moving, removing, switches, wire corners and keys (rules in ui/editor.ts). */
+/** Editing the board in React. */
 import { useEffect, useRef, useState } from 'react';
 import type { IoBoard } from '../../board/ioboard';
 import type { Circuit } from '../../circuit/circuit';
@@ -29,12 +29,10 @@ import { powerReminder, type PowerReminder } from '../powerReminder';
 export interface EditorOptions {
   circuit: Circuit;
   powerOn: boolean;
-  /** Call after changing the circuit, so the screen redraws. */
   changed(): void;
   say(text: Text, warn?: boolean): void;
-  /** The I/O board, so comments can name its switches and LEDs. */
   io?: IoBoard;
-  /** A part was placed, moved or removed: its comment. Returns true if kept, and the status line shows it. */
+  /** Returns true if kept. */
   comment?(c: Commentary): boolean;
 }
 
@@ -45,26 +43,23 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
   const [wireColor, setWireColor] = useState('red');
   const [ledColor, setLedColor] = useState('red');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  /** The switch held by the mouse or Space right now (momentary press). */
   const pressedRef = useRef<string | null>(null);
-  /** The mouse pressed on the selected wire, not yet moved far enough to drag. */
   const wirePressRef = useRef<{ partId: string; target: BendTarget; screen: Point } | null>(null);
-  /** The corner being dragged. Kept in a ref too, so a release right after a move sees it. */
+  /** Also a ref, so a release right after a move sees it. */
   const dragRef = useRef<BendDrag | null>(null);
   const [bendDrag, setBendDragState] = useState<BendDrag | null>(null);
-  /** A drag just ended: the click that follows the release must not select anything. */
+  /** The click after a drag must not select anything. */
   const swallowClickRef = useRef(false);
 
   const selected = selectedId ? circuit.getPart(selectedId) ?? null : null;
   const placing = pending !== null || tool !== 'select';
-  // The real-bench reminder: with the first change after each power-on only.
+  // The real-bench reminder.
   const reminderRef = useRef<PowerReminder>(powerReminder());
   useEffect(() => reminderRef.current.power(powerOn), [powerOn]);
   const powerTip = (text: Text) => {
     const due = reminderRef.current.due();
     say(due ? [...(Array.isArray(text) ? text : [text as Msg]), msg('ed.powerTip')] : text, due);
   };
-  /** After a finished change: the comment on what it joins (if comments are on), else `fallback`; then `after`, if given. */
   const report = (before: ReturnType<typeof snapshot>, fallback: Text, after?: Msg) => {
     const c = explainChange(circuit.breadboard, before, circuit.getParts(), io);
     const text = c && comment?.(c) ? commentMsg(c) : fallback;
@@ -100,7 +95,7 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
       setPointer(null);
       if (o.kind === 'moved') setSelectedId(o.partId);
       changed();
-      // A new part leaves its tool chosen (only a move goes back to selecting): say how to go on or stop.
+      // A new part leaves its tool chosen: say how to go on or stop.
       report(before, o.message, o.kind === 'placed' ? msg('ed.placeMore') : undefined);
     }
   };
@@ -125,7 +120,6 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
     if (pressedRef.current === partId) pressedRef.current = null;
     const before = snapshot(circuit.getParts());
     circuit.removePart(partId);
-    // Removing the part being moved cancels the move (Delete or Remove during a move).
     if (pendingAfterRemove(pending, partId) !== pending) {
       setPending(null);
       setPointer(null);
@@ -154,7 +148,7 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
     if (!id) return;
     pressedRef.current = null;
     const part = circuit.getPart(id);
-    // A held (taped) switch stays down when the mouse or Space is released.
+    // A held (taped) switch stays down.
     if (part && !part.props.held) circuit.setProp(id, 'pressed', false);
     changed();
   };
@@ -177,14 +171,12 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
     toggleHold,
     releaseSwitch,
 
-    /** A click on a hole: place or move while placing; otherwise select what is there. Returns false if not placing. */
     clickHole: (holeId: string, shift: boolean): boolean => {
       if (!placing) return false;
       placeOrMoveAt(holeId, shift);
       return true;
     },
 
-    /** The mouse pressed on a part: presses (or, with Shift, holds) a push-button switch. */
     pointerDownPart: (id: string, shift: boolean) => {
       const part = circuit.getPart(id);
       if (part?.type !== 'microswitch') return;
@@ -209,13 +201,11 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
 
     bendDrag,
 
-    /** The mouse pressed on the board: on the selected wire, `press` says what it grabbed. */
     pointerDownBoard: (press: { partId: string; target: BendTarget } | null, screen: Point) => {
       swallowClickRef.current = false;
       wirePressRef.current = press && !placing ? { ...press, screen } : null;
     },
 
-    /** The mouse moved with the button down: start dragging after a few pixels, then follow it. */
     dragMove: (at: Point, screen: Point) => {
       const d = dragRef.current;
       if (d) return setBendDrag({ ...d, at });
@@ -229,21 +219,19 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
       say(msg('ed.reshaping', { ref: part ? partRef(part, circuit) : null }));
     },
 
-    /** Let go over the board: the corner snaps to `holeId` (null if no hole is near). */
     dropBendDrag: (holeId: string | null) => {
       const d = dragRef.current;
       wirePressRef.current = null;
       if (d) endBendDrag(finishBendDrag(circuit, d, holeId));
     },
 
-    /** Let go anywhere else, or the window lost focus: the wire stays as it was. */
+    /** Also when the window lost focus. */
     cancelBendDrag: () => {
       const d = dragRef.current;
       wirePressRef.current = null;
       if (d) endBendDrag(cancelBendDrag(circuit, d));
     },
 
-    /** True once, for the click that follows a drag. */
     swallowClick: (): boolean => {
       const s = swallowClickRef.current;
       swallowClickRef.current = false;
@@ -256,14 +244,12 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
       say(o.message);
     },
 
-    /** After undo or redo put the board back: the comment on what that joins or parts, and `text` on the status line. */
     reportRestore: (before: ReturnType<typeof snapshot>, text: Text) => {
       const c = explainChange(circuit.breadboard, before, circuit.getParts(), io);
       if (c) comment?.(c);
       powerTip(text);
     },
 
-    /** Forget any placement in progress and any selection (after loading a board). */
     reset: () => {
       pressedRef.current = null;
       wirePressRef.current = null;

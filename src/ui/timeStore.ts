@@ -1,13 +1,10 @@
-/**
- * The clock's time shown on screen, kept outside React state: only the components that show the
- * time (the clock line and the time graph) subscribe, so a clock update does not re-render the app.
- */
+/** The time on screen, outside React state. */
 export interface TimeStore {
-  /** The time on screen, in ms. */
+  /** In ms. */
   get(): number;
-  /** Show a new time; subscribers hear about it only if it changed. */
+  /** Subscribers hear only if it changed. */
   set(timeMs: number): void;
-  /** Call `listener` on every change; returns the function that stops it. */
+  /** Returns the function that stops it. */
   subscribe(listener: () => void): () => void;
 }
 

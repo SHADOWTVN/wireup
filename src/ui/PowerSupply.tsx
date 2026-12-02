@@ -1,4 +1,4 @@
-/** The bench power supply: rocker switch and red lamp. */
+/** The bench power supply. */
 import { t } from '../i18n';
 import type { SupplyInfo } from '../sim/engine';
 

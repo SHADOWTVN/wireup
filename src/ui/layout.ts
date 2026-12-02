@@ -1,4 +1,4 @@
-/** Layout in SVG units, pure geometry: one hole pitch is 10 units (2.54 mm); rows E and F are 3 pitches apart. */
+/** Board geometry in SVG units: one hole pitch is 10. */
 import { BOTTOM_ROWS, TOP_ROWS, type Breadboard, type Row } from '../board/breadboard';
 
 export const PITCH = 10;
@@ -28,7 +28,7 @@ export interface RailBody {
   minusY: number;
   redLineY: number;
   blueLineY: number;
-  /** Printed line segments [x1, x2]; the gap marks the split. */
+  /** The gap marks the split. */
   segments: [number, number][];
   signXs: number[];
 }
@@ -93,7 +93,6 @@ export function computeLayout(board: Breadboard): Layout {
       labels.push({ x: xOf(col), y: col % 2 === 1 ? yA - 1.0 * P : yJ + 1.0 * P, text: String(col), kind: 'col' });
     }
 
-    // Power strip below the module: red (+) line above blue (-) line.
     const yPlus = yJ + 3 * P;
     const yMinus = yJ + 4 * P;
     const breakLeft = xOf(cfg.splitAfterColumn) - 0.5 * P;

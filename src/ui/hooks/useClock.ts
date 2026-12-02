@@ -1,8 +1,4 @@
-/**
- * The simulation clock in React: a frame loop driving the clock engine (src/ui/clockEngine.ts).
- * The time on screen is not React state: a clock update redraws only the clock text and the open
- * time graph, which subscribe to `time`. The app re-renders when a relay moves, not as time passes.
- */
+/** The clock in React. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { IoBoard, SwitchValues } from '../../board/ioboard';
 import type { Circuit } from '../../circuit/circuit';
@@ -14,26 +10,20 @@ import type { TimeStore } from '../timeStore';
 export interface ClockInputs {
   powerOn: boolean;
   ioValues: SwitchValues;
-  /** Changes whenever the circuit changes. */
   version: number;
 }
 
 export interface Clock {
-  /** What is on screen now. */
   result: BenchResult;
-  /** The time on screen. Not React state: only the clock text and the time graph subscribe to it. */
+  /** Not React state. */
   time: TimeStore;
   speed: number;
   setSpeed(speed: number): void;
   paused: boolean;
   setPaused(paused: boolean): void;
-  /** Move the clock on by 1 ms (used while paused). */
   step(): void;
-  /** Set the clock to 0 without changing anything physical. */
   resetClock(): void;
-  /** Forget all time and memory: every relay released, every chip fresh (after loading a board). */
   forget(): void;
-  /** Recent coil current of a relay, for the time graph. */
   trace(relayId: string): TraceSample[];
 }
 
@@ -42,10 +32,10 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
   const [relays, setRelays] = useState<Record<string, boolean>>({});
   const [speed, setSpeed] = useState(1);
   const [paused, setPausedState] = useState(false);
-  /** An error from the frame loop, thrown again during render so the error boundary sees it. */
+  /** Thrown again during render so the error boundary sees it. */
   const [crash, setCrash] = useState<{ error: unknown } | null>(null);
   if (crash) throw crash.error;
-  // The frame loop reads the latest values through this, without restarting.
+  // Read by the frame loop without restarting it.
   const live = useRef<ClockNow>({ circuit, io, powerOn, ioValues, speed, paused });
   useEffect(() => {
     live.current = { circuit, io, powerOn, ioValues, speed, paused };
@@ -62,8 +52,6 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
     let raf = 0;
     engine.start(performance.now());
     const frame = (now: number) => {
-      // An error stops the loop and is thrown again during the next render (`crash`, above), where
-      // the error boundary (src/ui/Recovery.tsx) can show it.
       if (!runFrame(engine, now, (error) => setCrash({ error }))) return;
       raf = requestAnimationFrame(frame);
     };
@@ -71,10 +59,7 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
     return () => cancelAnimationFrame(raf);
   }, [engine]);
 
-  // The screen's own solve, recorded with the moment it describes. Not pure: simulateBench draws random
-  // numbers for a chip's contents at power-up and to break ties in loops of gates (sim/bench.ts), so two
-  // solves of the same board can differ when either happens; otherwise the result depends only on the
-  // inputs. Its outputs are written back just after the screen updates (below), not during it.
+  // The screen's own solve, with its moment.
   const solved = useMemo(
     () => ({
       moment: engine.moment,
@@ -83,9 +68,7 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
     [circuit, io, powerOn, ioValues, relays, version, engine],
   );
   const result = solved.result;
-  // The write-back: the screen's result becomes the engine's state only if it describes the engine's
-  // current moment; if a relay event started a new moment meanwhile, it is refused (and the screen
-  // redraws for that moment anyway, since every new moment notifies).
+  // Refused if a relay event started a new moment meanwhile.
   useEffect(() => {
     engine.writeBack(solved.moment, solved.result.logic, solved.result.memory);
   }, [engine, solved]);
@@ -99,7 +82,7 @@ export function useClock(circuit: Circuit, io: IoBoard, inputs: ClockInputs): Cl
     setPaused: (p) => {
       setPausedState(p);
       live.current.paused = p; // stop the clock from the very next frame
-      engine.showNow(); // and show exactly where it stopped
+      engine.showNow();
     },
     step: engine.step,
     resetClock: engine.resetClock,

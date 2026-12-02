@@ -1,4 +1,4 @@
-/** A relay's coil current over the last 40 ms; folded away by default, so you can predict it first. */
+/** A relay's coil current over time. */
 import { useSyncExternalStore, type ChangeEvent } from 'react';
 import { t } from '../i18n';
 import type { TraceSample } from '../sim/timing';
@@ -12,9 +12,8 @@ export interface TimeGraphProps {
   relays: { id: string; label: string }[];
   relayId: string | null;
   onRelay(id: string): void;
-  /** A relay's recent coil current, read when the graph redraws. */
   trace(relayId: string): TraceSample[];
-  /** The clock: the open graph redraws as it moves on, the rest of the app does not. */
+  /** Only the open graph redraws as the clock moves on. */
   time: TimeStore;
 }
 

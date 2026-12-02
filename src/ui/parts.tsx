@@ -1,4 +1,4 @@
-/** How each part looks; no electrical decisions here. */
+/** How each part looks. */
 import { getType, type Part } from '../components/catalog';
 import type { ElementState, LedState } from '../sim/engine';
 import type { Layout, Point } from './layout';
@@ -19,10 +19,8 @@ function LeadTip({ p, r }: { p: Point; r: number }) {
   return <circle cx={p.x} cy={p.y} r={r} className="lead-tip" />;
 }
 
-/** "x1,y1 x2,y2 ..." for an SVG polyline. */
 export const pointList = (pts: Point[]) => pts.map((p) => `${p.x},${p.y}`).join(' ');
 
-/** A jumper wire through `points` (ends first and last, corners in between). */
 export function WireView({ points, color, pitch: P }: { points: Point[]; color: string; pitch: number }) {
   const list = pointList(points);
   return (
@@ -55,7 +53,7 @@ function ResistorView({ a, b, bands, P }: { a: Point; b: Point; bands: string[];
   );
 }
 
-/** a = anode (long leg), b = cathode (short leg). */
+/** a = anode, b = cathode. */
 function LedView({ a, b, color, sim, P }: { a: Point; b: Point; color: string; sim?: LedState; P: number }) {
   const m = mid(a, b);
   const state = sim?.state ?? 'off';
@@ -98,7 +96,6 @@ function LedView({ a, b, color, sim, P }: { a: Point; b: Point; color: string; s
   );
 }
 
-/** A push-button switch: black body over three pins, metal lever on top. */
 function SwitchView({ pts, pressed, held, P }: { pts: Point[]; pressed: boolean; held: boolean; P: number }) {
   const a = pts[0];
   const c = pts[pts.length - 1];
@@ -129,7 +126,7 @@ function SwitchView({ pts, pressed, held, P }: { pts: Point[]; pressed: boolean;
   );
 }
 
-/** A DIP chip across the channel, notch on the left. pts = pins 1..n. */
+/** pts = pins 1..n. */
 function ChipView({ pts, number, label, selected, P }: { pts: Point[]; number: string; label: string; selected: boolean; P: number }) {
   const n = pts.length / 2;
   const p1 = pts[0];
@@ -165,12 +162,7 @@ function ChipView({ pts, number, label, selected, P }: { pts: Point[]; number: s
   );
 }
 
-/**
- * A relay across the channel: coil at the left, a switch in each
- * row at the right. Each switch is drawn on its contacts, so you can see the
- * pole move: on its rest contact when released, its active contact when
- * energized. The body's look is approximate.
- */
+/** The pole visibly moves between its contacts. */
 function RelayView({ pts, energized, label, selected, P }: { pts: Point[]; energized: boolean; label: string; selected: boolean; P: number }) {
   const [coilE, coilF, restE, poleE, activeE, restF, poleF, activeF] = pts;
   const x0 = coilE.x - 0.7 * P;
@@ -224,13 +216,12 @@ export function PartView({
   selected: boolean;
   label: string;
   energized?: boolean;
-  /** For a wire being reshaped: the path to draw instead of its stored corners. */
+  /** The path to draw instead of its stored corners. */
   shape?: Point[];
 }) {
   const P = layout.pitch;
   const def = getType(part.type);
   const pts = def.pins.map((pin) => layout.hole.get(part.pins[pin]) as Point);
-  // A wire's path: first end, its corners (if any), second end.
   const bends = part.type === 'wire' ? ((part.props.bends as string[] | undefined) ?? []) : [];
   const path = part.type === 'wire' ? shape ?? [pts[0], ...bends.map((h) => layout.hole.get(h) as Point), pts[1]] : [pts[0], pts[pts.length - 1]];
   if (def.relay) {

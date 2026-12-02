@@ -1,8 +1,4 @@
-/**
- * The status line under the tray. Its height is fixed, so a long message never pushes the board down.
- * A message that does not fit is cut with a fade; pointing at it, or focusing it with Tab, shows the
- * whole text over the board, and its tooltip holds the whole text too. Screen readers get the whole text.
- */
+/** The status line, at a fixed height. */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { render, type Text } from '../i18n';
 

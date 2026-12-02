@@ -1,8 +1,4 @@
-/**
- * The warnings list: structural checks and simulator warnings, with severity and the parts and pins
- * involved. Power off: the structural checks, marked `off`; power on: the simulator's warnings plus
- * the structural checks it does not cover. danger = damages parts, warning = unreliable, note = a fact.
- */
+/** The warnings list, most severe first. */
 import type { IoBoard } from '../board/ioboard';
 import { display } from '../board/ioboard';
 import type { Breadboard } from '../board/breadboard';
@@ -43,23 +39,21 @@ export const SEVERITY: Record<WarningCode, Severity> = {
 };
 
 export interface Finding {
-  /** The warning as data; `off` is true for a structural check shown while the power is off. */
+  /** `off`: a structural check shown while the power is off. */
   warning: AnyWarning & { off?: boolean };
   severity: Severity;
   parts: string[];
   pins: PinRef[];
-  /** Stays the same while the warning applies, for selecting it. */
+  /** Stable while the warning applies. */
   key: string;
 }
 
 const pinKey = (p: PinRef) => `${p.partId}:${p.pin}`;
 const driverPin = (d: Driver): PinRef | null => (d.kind === 'chip' ? { partId: d.partId, pin: d.pin } : null);
-/** The same output, seen by the structural checks (Source) and by the simulator (Driver). */
 const sourceKey = (s: Source, ids: (ref: { chip: boolean; n: number }) => string | undefined): string =>
   s.kind === 'io' ? `io:${display(s.signal)}` : `${ids(s.ref)}:${s.pin}`;
 const driverKey = (d: Driver) => (d.kind === 'io' ? `io:${d.signal}` : `${d.partId}:${d.pin}`);
 
-/** What each simulator warning is about on the board. */
 function involved(w: SimWarning | BenchWarning): { parts: string[]; pins: PinRef[] } {
   switch (w.code) {
     case 'led-overloaded':
@@ -86,7 +80,6 @@ function involved(w: SimWarning | BenchWarning): { parts: string[]; pins: PinRef
   }
 }
 
-/** Every warning that applies now, most severe first, in a fixed order within each severity. */
 export function findings(board: Breadboard, parts: readonly Part[], result: BenchResult, powerOn: boolean, io?: IoBoard): Finding[] {
   const structural = structuralChecks(board, parts, io);
   const list: Omit<Finding, 'key' | 'severity'>[] = [];
@@ -94,7 +87,7 @@ export function findings(board: Breadboard, parts: readonly Part[], result: Benc
 
   if (!powerOn) {
     for (const f of structural) add({ ...f.warning, off: true }, f.parts, f.pins);
-    // What the simulator says without power (a relay coil on an I/O board signal).
+    // What the simulator says without power.
     for (const w of result.allWarnings) add(w, involved(w).parts, involved(w).pins);
   } else {
     const chips = parts.filter((p) => getType(p.type).chip);
@@ -102,7 +95,7 @@ export function findings(board: Breadboard, parts: readonly Part[], result: Benc
     const sim = result.allWarnings;
     const supplyOn = result.supply.status === 'on';
 
-    // Pins the structural checks already explain, so the simulator's version is left out.
+    // Pins the structural checks already cover.
     const floating = new Set(structural.filter((f) => f.warning.code === 'input-floating').flatMap((f) => f.pins.map(pinKey)));
     const onRail = new Set(structural.filter((f) => f.warning.code === 'output-to-rail').flatMap((f) => f.pins.map(pinKey)));
     const fighting = new Set(sim.flatMap((w) => (w.code === 'outputs-fighting' ? [driverKey(w.a), driverKey(w.b)] : [])));
@@ -110,9 +103,9 @@ export function findings(board: Breadboard, parts: readonly Part[], result: Benc
     const simPairs = new Set(sim.flatMap((w) => (w.code === 'outputs-fighting' || w.code === 'outputs-agree' ? [[driverKey(w.a), driverKey(w.b)].sort().join('|')] : [])));
     const chipPower = (id: string) => result.chips[id]?.power;
 
-    // The short: the simulator's, pointing at the structural check's wires.
+    // The short, with the structural check's wires.
     const shortWires = structural.find((f) => f.warning.code === 'short-circuit')?.parts ?? [];
-    // Outputs that fight, counted per pair of parts (a bus of eight wires is one warning).
+    // Fighting outputs: one warning per pair of parts.
     const groups = new Map<string, { w: BenchWarning & { code: 'outputs-fighting' | 'outputs-agree' }; pins: PinRef[] }>();
 
     for (const w of sim) {
@@ -122,11 +115,11 @@ export function findings(board: Breadboard, parts: readonly Part[], result: Benc
           add(w, shortWires, []);
           continue;
         case 'chip-no-power':
-          // During an overload every chip loses power: the overload warning says it.
+          // During an overload, every chip loses power.
           if (!supplyOn || structural.some((f) => 'partId' in f.warning && f.warning.partId === w.partId)) continue;
           break;
         case 'chip-power-reversed':
-          continue; // taken from the structural check below if it found one; otherwise added there
+          continue;
         case 'chip-input-undefined':
           if (floating.has(`${w.partId}:${w.pin}`)) continue;
           break;
@@ -151,7 +144,7 @@ export function findings(board: Breadboard, parts: readonly Part[], result: Benc
     }
     for (const { w, pins } of groups.values()) add(w, [], pins);
 
-    // Reversed power: the simulator's verdict, with the structural check's details if it has them.
+    // Reversed power: the simulator's verdict.
     for (const w of sim) {
       if (w.code !== 'chip-power-reversed') continue;
       const s = structural.find((f) => f.warning.code === 'chip-power-reversed' && f.warning.partId === w.partId);
@@ -162,14 +155,13 @@ export function findings(board: Breadboard, parts: readonly Part[], result: Benc
       const w = f.warning;
       switch (w.code) {
         case 'short-circuit':
-          continue; // the simulator reports it
+          continue;
         case 'chip-power-reversed':
           // The simulator knows best whether the power is really reversed.
           if (chipPower(w.partId) === 'ok' || chipPower(w.partId) === 'reversed') continue;
           break;
         case 'chip-power-missing':
-          // A power pin off its line stays a warning even when some voltage
-          // reaches the chip another way (through a resistor, say).
+          // A power pin off its line stays a warning.
           if (chipPower(w.partId) === 'reversed') continue;
           break;
         case 'outputs-joined':

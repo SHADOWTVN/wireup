@@ -1,29 +1,4 @@
-/**
- * Greek screen text: the same keys and value shapes as en.ts (the typecheck enforces it).
- *
- * Fixed terms, used the same way in every text:
- *   high impedance       → υψηλή σύνθετη αντίσταση
- *   cursor               → δρομέας
- *   logic level          → λογική στάθμη (η λογική στάθμη του ακροδέκτη, λογική στάθμη 1)
- *   undefined (level)    → απροσδιόριστη (agrees with «στάθμη»)
- *   push-button switch   → Διακόπτης
- *   undo / redo          → Αναίρεση / Επανάληψη
- *   setup (cables)       → συνδεσμολογία
- *   ribbon cable         → καλωδιοταινία («καλώδιο» is the jumper wire)
- *   hex display          → δεκαεξαδική οθόνη («οθόνη» alone is the 7-segment display)
- *   Advanced (section)   → Για προχωρημένους
- *   pin → ακροδέκτης; rising edge → ανερχόμενη ακμή; floating → αιωρείται / αιωρούμενη;
- *   resistor (the part) → αντίσταση; relay → ρελέ; bus → δίαυλος; latch → μανταλωτής;
- *   multiplexer → πολυπλέκτης; adder → αθροιστής; carry → κρατούμενο; tri-state → τριών καταστάσεων;
- *   I/O board → πλακέτα Ε/Ε; simulator → προσομοιωτής; real bench → πραγματικός πάγκος;
- *   error → σφάλμα; Reload (button) → Επαναφόρτωση; Technical details → Τεχνικές λεπτομέρειες;
- *   relay: coil → πηνίο; pole → κοινή επαφή; rest contact → επαφή ηρεμίας; active contact → επαφή ενεργοποίησης;
- *   pulls in / drops out → ενεργοποιείται / αδρανοποιείται; energized / released → ενεργός / αδρανής (ρελέ: ενεργό / αδρανές);
- *   pull-in / drop-out current → ρεύμα ενεργοποίησης / αδρανοποίησης; pull-in / drop-out delay → καθυστέρηση ενεργοποίησης / αδρανοποίησης;
- *   coil resistance → αντίσταση πηνίου; example values → ενδεικτικές τιμές; electrically separate → ηλεκτρικά μονωμένα.
- *   Never: οπλίζει, οπλισμένο, οπλισμός, επαφή λειτουργίας.
- *   Kept in English: flip-flop, breadboard, datasheet, browser, bit.
- */
+/** Greek screen text: the same keys and value shapes as en.ts. */
 import { ioSignalInfo, setupContents, type IoSetup } from '../board/ioboard';
 import type { ComponentType, PinRole } from '../components/catalog';
 import type { StepWhat } from '../circuit/history';
@@ -31,31 +6,26 @@ import type { PartRef } from '../circuit/labels';
 import type { OnNet } from '../explain/commentary';
 import type { en } from './en';
 
-/** How the language calls itself on the EN | ΕΛ switch. */
 export const nativeName = 'ΕΛ';
 
 type Role<R extends PinRole['role']> = Extract<PinRole, { role: R }>;
 const bitNote = (bit?: 'lsb' | 'msb') => (bit === 'lsb' ? ', λιγότερο σημαντικό bit' : bit === 'msb' ? ', περισσότερο σημαντικό bit' : '');
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** Μια δομική προειδοποίηση με κλειστή τροφοδοσία: τι θα γίνει όταν ανάψει. */
 const whenOn = (off: boolean | undefined, now: string, later: string) => (off ? `Με κλειστή τροφοδοσία: όταν την ανάψεις, ${later}` : now);
-/** Pin words with a comma of their own ("rest contact, switch in row E") get a closing comma before the verb. */
+/** Pin words with a comma of their own get a closing comma before the verb. */
 const closed = (s: string) => (/,[^)]*$/.test(s) ? `${s},` : s);
-/** Οι συνδεσμολογίες, με το όνομα του τι φέρνουν. */
 const setupName = (setup: IoSetup): string => (setup === 'three-cables' ? 'Πληκτρολόγιο + δεκαεξαδική οθόνη' : 'Διακόπτες + LED');
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} και ${xs[xs.length - 1]}`);
-/** Τι φέρνει μια συνδεσμολογία, μετρημένο από τον πίνακα συνδέσμων: «2 καλωδιοταινίες: 8 διακόπτες, 8 LED και οθόνη 7 τμημάτων». */
 const setupDetail = (setup: IoSetup) => {
   const c = setupContents(setup === 'three-cables' ? 'three-cables' : 'two-cables');
   const items = [c.keypad ? 'πληκτρολόγιο' : '', `${c.switches} διακόπτες`, `${c.leds} LED`, c.segmentDisplay ? 'οθόνη 7 τμημάτων' : '', c.hexDisplay ? 'δεκαεξαδική οθόνη' : ''];
   return `${c.cables} καλωδιοταινίες: ${andList(items.filter(Boolean))}`;
 };
-/** Ένα βήμα αναίρεσης σε λέξεις, πρώτα η ενέργεια: «τοποθέτηση καλωδίου 3», «άδειασμα του breadboard». */
 const STEP_NOUN = { placed: 'τοποθέτηση', moved: 'μετακίνηση', removed: 'αφαίρεση', reshaped: 'αλλαγή σχήματος' } as const;
 const stepText = (w: StepWhat): string =>
   'ref' in w ? `${STEP_NOUN[w.kind]} ${labelOf(w.ref)}` : w.kind === 'cleared' ? 'άδειασμα του breadboard' : w.kind === 'loaded' ? `φόρτωση «${w.name}»` : w.kind === 'setup' ? `αλλαγή συνδεσμολογίας σε «${setupName(w.setup)}»` : 'αλλαγή στο breadboard';
-/** The article for a part's pin words: "ο πρώτος ακροδέκτης", "το μακρύ πόδι", "η επαφή ηρεμίας". Pins not listed take "ο". */
+/** Pins not listed take «ο». */
 const PIN_ARTICLE: Record<string, 'ο' | 'το' | 'η'> = {
   'led:anode': 'το',
   'led:cathode': 'το',
@@ -78,9 +48,8 @@ const CONTROL: Record<Role<'control'>['fn'], string> = {
   'latch-hold': 'ενεργοποίηση μανταλωτή: το 1 κρατά τον τελευταίο κωδικό',
 };
 const LABELS: Partial<Record<ComponentType, string>> = { wire: 'Καλώδιο', resistor: 'Αντίσταση', led: 'LED', microswitch: 'Διακόπτης', relay: 'Ρελέ' };
-/** The same names in the genitive, after a noun: «τοποθέτηση καλωδίου 3». LED and Ρελέ do not decline; a chip is «ολοκληρωμένου U1». */
+/** Genitive labels. */
 const LABELS_OF: Partial<Record<ComponentType, string>> = { wire: 'καλωδίου', resistor: 'αντίστασης', led: 'LED', microswitch: 'διακόπτη', relay: 'ρελέ' };
-/** A part's label in the genitive: «καλωδίου 3», «διακόπτη 1», «ολοκληρωμένου U2». */
 function labelOf(ref: PartRef): string {
   return ref.chip ? `ολοκληρωμένου U${ref.n}` : `${LABELS_OF[ref.type] ?? 'εξαρτήματος'} ${ref.n}`;
 }
@@ -735,7 +704,7 @@ export const el: typeof en = {
     const out = [head];
     const gone = c.action === 'removed';
     if (gone && facts.length) return [head, ...facts].join(' ');
-    // The pin's own words, with the article that fits them ("ο ακροδέκτης", "το πόδι", "η επαφή").
+    // The pin's own words, with their article.
     const pinText = (pin: string) => {
       const role = c.form === 'chip' && c.type !== 'relay' ? 'chip' : (PIN_ARTICLE[`${c.type}:${pin}`] ?? 'ο');
       return cap(closed(`${role === 'chip' ? 'ο' : role} ${f.pinName(c.type, pin)}`));

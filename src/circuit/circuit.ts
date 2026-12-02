@@ -1,9 +1,9 @@
-/** The circuit you have built: which parts are in which holes, turned into a netlist for the engine. */
+/** The built circuit and its netlist. */
 import type { Breadboard, Reservation } from '../board/breadboard';
 import { coveredHoles, footprintProblem, getType, pinsFromClicks, PlacementError, type ChipOutputs, type ComponentType, type Part, type PartProps, type PlacementProblem } from '../components/catalog';
 import type { Element, Netlist } from '../sim/netlist';
 
-/** A placed part in saveable form: all `pins`, or for a chip just `at`, the hole for its upper-left (highest-numbered) pin. */
+/** A chip may give just `at`, its upper-left pin's hole. */
 export interface PartSpec {
   type: ComponentType;
   pins?: Record<string, string>;
@@ -17,14 +17,12 @@ export type Occupant =
 
 export type Verdict = { ok: true } | { ok: false; problem: PlacementProblem };
 
-/** One pin of a moved part: which hole it left and which it went to. */
 export interface PinChange {
   pin: string;
   from: string;
   to: string;
 }
 
-/** Everything about the circuit that undo and redo bring back: its parts (with their ids, in order) and the id counter. */
 export interface CircuitState {
   parts: Part[];
   counter: number;
@@ -34,36 +32,29 @@ export type MoveVerdict = { ok: true; changes: PinChange[] } | { ok: false; prob
 
 export interface NetlistOptions {
   powerOn: boolean;
-  /** "What if" values, e.g. { 'microswitch-1': { pressed: true } }, without changing the circuit. */
   overrides?: Record<string, PartProps>;
-  /** For chips: what each output pin drives (computed by sim/bench.ts). */
   logicOutputs?: ChipOutputs;
-  /** Elements from fixed equipment, such as the I/O board. */
   extraElements?: Element[];
-  /** For relays: true while energized (computed by sim/bench.ts). */
   relayStates?: Record<string, boolean>;
 }
 
 export interface Circuit {
   breadboard: Breadboard;
-  /** ignorePartId: a part being moved may reuse its own old holes. */
   checkPlacement(type: ComponentType, pins: Record<string, string>, ignorePartId?: string): Verdict;
   addPart(type: ComponentType, pins: Record<string, string>, props?: PartProps): Part;
   removePart(partId: string): boolean;
-  /** Move a part to new holes, keeping its id; propsPatch may change shape properties such as a wire's bends. */
   movePart(partId: string, pins: Record<string, string>, propsPatch?: PartProps): MoveVerdict;
   clear(): void;
   getParts(): Part[];
   getPart(partId: string): Part | undefined;
-  /** Change a property while the circuit is in use (e.g. pressing a switch). */
   setProp(partId: string, key: string, value: PartProps[string]): boolean;
   occupantOf(holeId: string): Occupant | null;
   toNetlist(options: NetlistOptions): Netlist;
   serialize(): PartSpec[];
   load(list: PartSpec[]): void;
-  /** A copy of the parts as built, without runtime props (pressed or held switches). */
+  /** Without runtime props. */
   state(): CircuitState;
-  /** Put back a state taken earlier. Parts still on the board keep their runtime props; ids are never reused. */
+  /** Ids are never reused. */
   restore(state: CircuitState): void;
 }
 
@@ -92,12 +83,12 @@ export function createCircuit(breadboard: Breadboard): Circuit {
       if (used.has(holeId)) return { ok: false, problem: { code: 'same-hole' } };
       const occ = occupantOf(holeId);
       if (occ?.kind === 'fixed') return { ok: false, problem: { code: 'hole-fixed', hole: holeId, occupant: occ.reservation.occupant } };
-      if (occ && occ.partId !== ignorePartId) return { ok: false, problem: { code: 'hole-taken', hole: holeId } }; // one lead per hole
+      if (occ && occ.partId !== ignorePartId) return { ok: false, problem: { code: 'hole-taken', hole: holeId } };
       used.add(holeId);
     }
     const shape = footprintProblem(type, pins, breadboard);
     if (shape) return { ok: false, problem: shape };
-    // A wide chip's body covers the rows between its pins: nothing can go in or under it.
+    // A wide chip's body blocks the holes under it.
     for (const other of parts) {
       if (other.id === ignorePartId) continue;
       const under = new Set(coveredHoles(other.type, other.pins, breadboard));

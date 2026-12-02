@@ -1,4 +1,4 @@
-/** The simulation clock: the time and Run/Pause on the side; speed, step and reset in Advanced. */
+/** The clock controls. */
 import { useSyncExternalStore, type ChangeEvent } from 'react';
 import { num, t } from '../i18n';
 import type { TimeStore } from './timeStore';
@@ -16,7 +16,6 @@ export interface ClockLineProps {
   onPause(paused: boolean): void;
 }
 
-/** The clock on the side: the time now, and Run/Pause. */
 export function ClockLine(p: ClockLineProps) {
   return (
     <section className="time-controls clock-line" aria-labelledby="time-title">
@@ -30,7 +29,7 @@ export function ClockLine(p: ClockLineProps) {
   );
 }
 
-/** "t = ... ms": the only part of the clock line that redraws as time passes. */
+/** The only part of the clock line that redraws as time passes. */
 export function ClockTime({ time }: { time: TimeStore }) {
   const timeMs = useSyncExternalStore(time.subscribe, time.get, time.get);
   return (
@@ -48,7 +47,6 @@ export interface TimeAdvancedProps {
   onResetClock(): void;
 }
 
-/** In Advanced: the simulation speed, stepping 1 ms while paused, and resetting the clock. */
 export function TimeAdvanced(p: TimeAdvancedProps) {
   return (
     <div className="time-advanced">

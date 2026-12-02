@@ -1,4 +1,4 @@
-/** The I/O board panel: the cable setup, LEDs, 7-segment display, switches, hex display and keypad; dark without power. */
+/** The I/O board panel. */
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { connectedSwitches, display, IO_SETUPS, MEMORY_SWITCHES, setupConnects, SWITCHES, type IoSetup, type SwitchName, type SwitchValues } from '../board/ioboard';
 import { hexDigits, hexScreen } from '../board/hexDisplay';
@@ -15,18 +15,14 @@ export interface IoPanelProps {
   onPress(name: SwitchName): void;
   onRelease(): void;
   onToggleHold(name: SwitchName): void;
-  /** How the I/O board is cabled, and a request to change it. */
   setup: IoSetup;
   onSetup(setup: IoSetup): void;
   keypad: KeypadState;
   onKeypad(action: KeypadAction): void;
-  /** Double-click on the hex display: its info panel. */
   onOpenHexCard(): void;
-  /** The pointer moved over the hex display (true) or left it (false), for the hover hint. */
   onHexHint(e: { clientX: number; clientY: number; buttons: number }, over: boolean): void;
 }
 
-/** The two setups, as a pair of buttons. */
 function SetupPicker({ setup, onSetup }: { setup: IoSetup; onSetup(s: IoSetup): void }) {
   return (
     <div className="io-setup" role="group" aria-label={t('io.setup')}>
@@ -45,10 +41,6 @@ function SetupPicker({ setup, onSetup }: { setup: IoSetup; onSetup(s: IoSetup): 
   );
 }
 
-/**
- * The hex display: line 1 shows the circuit's 16 inputs as four hex digits (frozen while typing on
- * the keypad), line 2 what the keypad sends, once ENTER has been pressed. Dark without power.
- */
 function HexView({ live, keypad, powered, connected, onOpen, onHint }: { live: string; keypad: KeypadState; powered: boolean; connected: boolean; onOpen(): void; onHint: IoPanelProps['onHexHint'] }) {
   const screen = hexScreen(keypad, live);
   const aria = !powered ? t('io.hexDark') : t('io.hexAria', { circuit: screen.circuit, keypad: screen.keypad?.trim() ? screen.keypad.trimEnd() : null });
@@ -75,7 +67,7 @@ function HexView({ live, keypad, powered, connected, onOpen, onHint }: { live: s
       onDoubleClick={onOpen}
       onKeyDown={(e: KeyboardEvent) => {
         if (e.key !== 'Enter') return;
-        // The display's own key: keep it from the board's Enter (which opens a selected chip's card).
+        // Keep Enter from the board.
         e.preventDefault();
         e.stopPropagation();
         onOpen();
@@ -92,7 +84,6 @@ function HexView({ live, keypad, powered, connected, onOpen, onHint }: { live: s
   );
 }
 
-/** The keypad: 16 keys and ENTER. What it types shows on the hex display's second line. */
 function KeypadView({ powered, connected, live, onKeypad }: { powered: boolean; connected: boolean; live: string; onKeypad(a: KeypadAction): void }) {
   const act = (a: KeypadAction) => {
     const press = keypadPress(powered, live, a);
@@ -101,7 +92,7 @@ function KeypadView({ powered, connected, live, onKeypad }: { powered: boolean; 
   const keyDown = (e: KeyboardEvent) => {
     const a = keypadActionOfKey(e.key);
     if (!a) return;
-    // The keypad's own: keep it from the board's shortcuts (Enter, Delete...).
+    // Keep its keys from the board's shortcuts.
     e.preventDefault();
     e.stopPropagation();
     if (!e.repeat) act(a);
@@ -131,7 +122,6 @@ function KeypadView({ powered, connected, live, onKeypad }: { powered: boolean; 
   );
 }
 
-/** Segment layout: a top, b upper right, c lower right, d bottom, e lower left, f upper left, g middle. */
 const SEGMENTS: { id: string; x: number; y: number; w: number; h: number }[] = [
   { id: 'a', x: 8, y: 2, w: 24, h: 5 },
   { id: 'b', x: 33, y: 7, w: 5, h: 24 },

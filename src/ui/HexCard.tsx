@@ -1,4 +1,4 @@
-/** The hex display's info panel (double-click the display); not modal, so it follows the language switch. */
+/** The hex display's card, which is not modal. */
 import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { hexCard } from './hexCardContent';

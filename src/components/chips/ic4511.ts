@@ -1,24 +1,14 @@
-/**
- * The 4511 BCD to 7-segment decoder. Source: Texas Instruments CD74HC4511, SCHS279E (August 2022): pins
- * from "Pin Configuration and Functions", behaviour from Table 7-1: LT′ low lights all, else BL′ low blanks;
- * LE′ high holds the code; codes above 9 are blank. Its table is long, so the card shows none.
- */
+/** 74HC4511 BCD to 7-segment decoder. */
 import type { BlockMemory, ChipInfo, ComponentDef, Level } from '../types';
 import { chipElements, chipPinRoles, EXAMPLE_OUTPUT_OHMS } from './common';
 
-/** Segments lit for each BCD code (CD74HC4511 function table); 10-15 blank; 6 has no top, 9 no bottom segment. */
+/** 10 to 15 are blank. */
 export const BCD_SEGMENTS: Record<number, string> = {
   0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'cdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcfg',
 };
 
-// Pin 16 VCC, pin 8 GND; inputs D0 pin 7 (least significant), D1 pin 1,
-// D2 pin 2, D3 pin 6; LT′ pin 3, BL′ pin 4, LE′ pin 5; outputs a 13, b 12,
-// c 11, d 10, e 9, f 15, g 14.
 const IC4511_OUT = ['13', '12', '11', '10', '9', '15', '14']; // a, b, c, d, e, f, g
-/**
- * The BCD code after the latch, D3 first: LE′ low passes the inputs through; LE′ high keeps the code
- * applied while it was low (Table 7-1, last row); LE′ undefined keeps a bit only where both agree.
- */
+/** LE′ high holds the code. */
 function latched(le: Level, d: Level[], memory?: BlockMemory): Level[] {
   const held = ((memory?.code as Level[] | undefined) ?? ['X', 'X', 'X', 'X']) as Level[];
   if (le === 0) return d;
@@ -47,7 +37,7 @@ const IC4511: ChipInfo = {
     {
       inputs: ['3', '4', '5', '6', '2', '1', '7'], // LT', BL', LE', D3, D2, D1, D0
       outputs: IC4511_OUT,
-      // The latch holds the BCD code, before the decoder (Figure 7-1): it wakes up holding a random code.
+      // It wakes up holding a random code.
       power: (random) => ({ code: [0, 1, 2, 3].map(() => (random() < 0.5 ? 0 : 1)) }),
       evaluate: ([lt, bl, le, d3, d2, d1, d0], _previous, memory) => {
         const all = (v: Level) => IC4511_OUT.map(() => v);

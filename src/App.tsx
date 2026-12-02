@@ -1,7 +1,4 @@
-/**
- * The app: a free-build sandbox. The circuit object changes in place; `version`
- * tells React to redraw. Each kind of behaviour lives in its own hook (ui/hooks).
- */
+/** The circuit changes in place, so `version` triggers redraws. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createBreadboard } from './board/breadboard';
 import type { IoSetup } from './board/ioboard';
@@ -47,7 +44,6 @@ import { loadPanels, savePanels, type PanelId } from './ui/panels';
 import { TimeGraph } from './ui/TimeGraph';
 import { Warnings } from './ui/Warnings';
 
-/** The browser's storage for the language choice, or null if this page may not use it. */
 function langStore(): Storage | null {
   try {
     return window.localStorage;
@@ -56,7 +52,6 @@ function langStore(): Storage | null {
   }
 }
 
-/** Use a language everywhere: the dictionary, <html lang>, and (if `remember`) the saved choice. */
 function applyLang(lang: Lang, remember: boolean) {
   setLang(lang);
   document.documentElement.lang = lang;
@@ -64,7 +59,7 @@ function applyLang(lang: Lang, remember: boolean) {
 }
 
 export function App() {
-  // The language first: everything below is drawn in it.
+  // Set the language before anything is drawn.
   const [lang, setLangState] = useState<Lang>(() => {
     const l = loadLang(langStore(), navigator.language);
     applyLang(l, false);
@@ -76,7 +71,6 @@ export function App() {
     setLangState(l);
   };
 
-  // The board restored from the last visit, on the workbench with the I/O board in its setup.
   const [start] = useState(() => {
     const b = createBreadboard();
     const st = browserStore();
@@ -90,16 +84,13 @@ export function App() {
   const circuit = boot.circuit;
 
   const [version, setVersion] = useState(0);
-  /** Undo and redo; the history starts empty on each visit. */
   const [history] = useState(() => createTracker(bench));
-  /** After any change to the circuit: record it for undo (named by `what`, or by what changed), and redraw. */
   const changed = (what?: StepWhat) => {
     history.note(what);
     setVersion((v) => v + 1);
   };
   const [message, setMessage] = useState<{ text: Text; warn: boolean }>(boot.message);
   const say = (text: Text, warn = false) => setMessage({ text, warn });
-  /** After the whole board was replaced (loaded or cleared): the clock and the editor start over, and it is one undo step. */
   const replaced = (what: StepWhat, text: Text) => {
     clock.forget();
     editor.reset();
@@ -113,9 +104,7 @@ export function App() {
   const [zoom, setZoom] = useState(1);
   const [graphOpen, setGraphOpen] = useState(false);
   const [graphRelay, setGraphRelay] = useState<string | null>(null);
-  /** The chip whose card is open, if any. */
   const [cardId, setCardId] = useState<string | null>(null);
-  /** Which panels are open; remembered in the browser. */
   const [panels, setPanels] = useState(() => loadPanels(langStore()));
   const fold = (id: PanelId) => ({
     open: panels[id],
@@ -126,17 +115,14 @@ export function App() {
         return next;
       }),
   });
-  /** The guide: opens by itself on the first visit; the "?" button opens it again. */
   const [guideOpen, setGuideOpen] = useState(() => !guideSeen(langStore()));
   const closeGuide = () => {
     setGuideOpen(false);
     markGuideSeen(langStore());
   };
-  /** The hex display's info panel. */
   const [hexCardOpen, setHexCardOpen] = useState(false);
   const closeHexCard = useCallback(() => setHexCardOpen(false), []);
 
-  // "Double-click for info": shown once the pointer rests on a chip or the hex display for HINT_DELAY_MS.
   const [hint, setHint] = useState<{ x: number; y: number } | null>(null);
   const hintTimer = useRef<number | undefined>(undefined);
   const hintOn = useRef<string | null>(null);
@@ -159,7 +145,6 @@ export function App() {
     };
   }, [hideHint]);
 
-  // Connection comments: on unless turned off on an earlier visit; the last ten, newest first.
   const [commentaryOn, setCommentaryOn] = useState(() => loadCommentary(langStore()));
   const [comments, setComments] = useState<CommentEntry[]>([]);
   const commentCount = useRef(0);
@@ -170,13 +155,12 @@ export function App() {
 
   const ioSwitches = useIoSwitches(say);
   const clock = useClock(circuit, io, { powerOn, ioValues: ioSwitches.values, version });
-  // Switching the power off resets the keypad: it sends 0000 again.
+  // Power off resets the keypad.
   const keypadAction = ioSwitches.keypadAction;
   useEffect(() => {
     if (!powerOn) keypadAction({ type: 'power-off' });
   }, [powerOn]);
   const result = clock.result;
-  /** The warnings, and the one whose parts are outlined on the board. */
   const findings = useMemo(() => listFindings(board, circuit.getParts(), result, powerOn, io), [board, circuit, result, powerOn, io, version]);
   const [shownWarning, setShownWarning] = useState<string | null>(null);
   const flagged = flaggedOf(findings, shownWarning, circuit.getParts());
@@ -207,7 +191,6 @@ export function App() {
       replaced({ kind: 'loaded', name }, msg('app.loaded', { name }));
     },
   });
-  /** Switch the I/O board's cables. Every part stays; refused if a part is in a hole the new connectors need. */
   const changeSetup = (setup: IoSetup) => {
     if (setup === io.setup) return;
     const r = bench.switchSetup(setup);
@@ -217,7 +200,6 @@ export function App() {
     say(msg('io.setupChanged', { setup, keypad: keypadSendingAfterSwitch(setup, ioSwitches.keypad.sent) }));
   };
 
-  /** Undo or redo one step: the board goes back, the simulation and the autosave follow. */
   const stepHistory = (dir: 'undo' | 'redo') => {
     const before = snapshot(circuit.getParts());
     const what = dir === 'undo' ? history.undo() : history.redo();
@@ -230,7 +212,6 @@ export function App() {
   };
   useGlobalInput({
     keyDown: (e: KeyboardEvent) => {
-      // While the guide is open, its own keys apply and the board's shortcuts wait.
       if (guideOpen) return;
       const shortcut = historyShortcut({ key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey, target: e.target as HTMLElement | null });
       if (shortcut) {
@@ -243,7 +224,6 @@ export function App() {
       const focus = el?.closest?.('.part-row') ? 'part-row' : tag === 'button' ? 'button' : tag === 'input' || tag === 'select' || tag === 'textarea' ? 'text' : 'other';
       const action = cardKeyAction({ key: e.key, cardOpen: cardId !== null || hexCardOpen, selectedIsChip: hasCard(editor.selected), focus });
       if (action !== 'close' && action !== 'swallow' && e.key === 'Escape' && flagged) {
-        // Escape first clears the warning outline, then means what it always meant.
         e.preventDefault();
         setShownWarning(null);
         return;
@@ -260,7 +240,6 @@ export function App() {
       }
     },
     keyUp: editor.keyUp,
-    // Letting go of the mouse releases a pressed breadboard switch and a pressed I/O board switch.
     release: () => {
       editor.cancelBendDrag();
       editor.releaseSwitch();
@@ -274,11 +253,10 @@ export function App() {
   const cardPart = cardId ? circuit.getPart(cardId) ?? null : null;
   const closeCard = useCallback(() => setCardId(null), []);
 
-  /** The pointer moved over `target` (null: over nothing that has a card): start, keep or hide the hint. */
   const hintMove = (e: { clientX: number; clientY: number; buttons: number }, key: string | null, target: HintTarget | null) => {
     const offered = hintOffered(target, { placing: editor.placing, dragging: !!editor.bendDrag || e.buttons !== 0, cardOpen: cardId !== null || hexCardOpen });
     if (!offered || key === null) return hideHint();
-    if (hint && hintOn.current === key) return; // already showing on this one: it stays put
+    if (hint && hintOn.current === key) return;
     window.clearTimeout(hintTimer.current);
     hintOn.current = key;
     setHint(null);

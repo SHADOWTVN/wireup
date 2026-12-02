@@ -1,15 +1,4 @@
-/**
- * A generic 62256-type static RAM: 32K words of 8 bits, in a 28-pin,
- * 0.6-inch-wide package.
- *
- * Source: Alliance Memory AS6C62256 datasheet, v1.2 (March 23, 2016): the
- * "Pin Configuration" drawing (28-pin 600 mil PDIP, top view), the "Pin
- * Description" table and the "Truth Table", checked pin by pin: address
- * A0-A7 on pins 10-3 (pin 10 = A0), A8 25, A9 24, A10 21, A11 23, A12 2,
- * A13 26, A14 1; data DQ0-DQ2 on pins 11-13 and DQ3-DQ7 on pins 15-19;
- * CE# 20, OE# 22, WE# 27 (all active low, written CE′, OE′, WE′ here);
- * pin 14 VSS (ground), pin 28 VCC.
- */
+/** A 62256-type 32K × 8 static RAM. */
 import type { BlockMemory, BlockOutput, ChipInfo, ComponentDef, Level, PinRole } from '../types';
 import { chipElements, chipPinRoles, EXAMPLE_OUTPUT_OHMS } from './common';
 
@@ -33,7 +22,7 @@ const pinNames: Record<string, string> = { [CS]: 'CE′', [OE]: 'OE′', [WE]: '
 ADDRESS.forEach((p, k) => (pinNames[p] = `A${k}`));
 DATA.forEach((p, k) => (pinNames[p] = `DQ${k}`));
 
-/** What an unwritten word holds after power-up: unpredictable, so a fixed jumble of the power-up seed and the address. */
+/** Unwritten words after power-up: a fixed jumble. */
 function powerUpWord(seed: number, address: number): Level[] {
   let h = (seed ^ Math.imul(address + 1, 2654435761)) >>> 0;
   h ^= h >>> 15;
@@ -42,7 +31,7 @@ function powerUpWord(seed: number, address: number): Level[] {
   return DATA.map((_, k) => ((h >> k) & 1) as Level);
 }
 
-/** The address as a number, or null if any bit is undefined. */
+/** Null if any bit is undefined. */
 function addressOf(levels: Level[]): number | null {
   let a = 0;
   for (let k = 0; k < levels.length; k++) {
@@ -57,24 +46,11 @@ interface SramMemory extends BlockMemory {
   words: Record<number, Level[]>;
 }
 
-/** The word stored at an address: what was written there, or its power-up jumble. */
 export function sramWord(memory: BlockMemory, address: number): Level[] {
   const m = memory as SramMemory;
   return m.words[address] ?? powerUpWord(m.seed, address);
 }
 
-/**
- * The chip's behaviour (the datasheet's truth table: Standby, Output
- * Disable, Read, Write):
- *   - CE′ = 1: the chip does nothing; its data pins drive nothing;
- *   - CE′ = 0 and WE′ = 0: writing. The data pins drive nothing and are read
- *     instead; the word at the address follows them for as long as WE′ stays
- *     0, like a latch, and keeps their last value when WE′ goes back to 1;
- *   - CE′ = 0, WE′ = 1, OE′ = 0: reading. The data pins drive the word at the
- *     address onto the bus; reading is combinational: a new address, a new word;
- *   - CE′ = 0, WE′ = 1, OE′ = 1: nothing drives the data pins.
- * Switching the power off loses everything.
- */
 const IC62256: ChipInfo = {
   number: '62256',
   pinNames,
@@ -119,7 +95,7 @@ const IC62256: ChipInfo = {
         const m = memory as SramMemory;
         return { ...m, words: { ...m.words, [address]: ins.slice(3 + ADDRESS.length) } };
       },
-      // The address matters only while the chip is selected; the data pins only while writing.
+      // The data pins matter only while writing.
       listening: ([cs, we]) => INPUTS.map((pin) => (DATA.includes(pin) ? cs === 0 && we === 0 : ADDRESS.includes(pin) ? cs !== 1 : true)),
     },
   ],
@@ -130,7 +106,6 @@ export const sramChip = {
     type: 'ic62256',
     pins: Array.from({ length: 28 }, (_, i) => String(i + 1)),
     pinRoles: chipPinRoles(IC62256),
-    // A 0.6-inch-wide package: drawn and placed two rows further out than a narrow chip.
     footprint: { kind: 'dip', pinsPerSide: 14, wide: true },
     defaults: {},
     chip: IC62256,

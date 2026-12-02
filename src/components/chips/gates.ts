@@ -1,13 +1,8 @@
-/**
- * The gate chips. Pinouts, pin names and function tables from the Texas Instruments datasheets
- * ("Pin Functions", "Function Table"; channel n = gate n): SN74HC02 SCLS076G (December 2020),
- * SN74HC04 SCLS078H (April 2021), SN74HC08 SCLS081J (February 2025), SN74HC32 SCLS200F (April 2021),
- * SN74HC86 SCLS100F (April 2021).
- */
+/** The gate chips. */
 import type { ChipInfo, ComponentDef, FunctionTable, Gate } from '../types';
 import { chipElements, chipPinRoles, EXAMPLE_OUTPUT_OHMS } from './common';
 
-/** The quad 2-input layout shared by the 74HC08, 74HC32 and 74HC86: 1A 1, 1B 2, 1Y 3, 2A 4, 2B 5, 2Y 6, 3Y 8, 3A 9, 3B 10, 4Y 11, 4A 12, 4B 13. */
+/** Shared by the 74HC08, 74HC32 and 74HC86. */
 const quad = (op: Gate['op']): Gate[] => [
   { number: 1, inputs: ['1', '2'], output: '3', op },
   { number: 2, inputs: ['4', '5'], output: '6', op },
@@ -19,7 +14,6 @@ const QUAD_NAMES: Record<string, string> = {
   '8': '3Y', '9': '3A', '10': '3B', '11': '4Y', '12': '4A', '13': '4B', '14': 'VCC',
 };
 const ti = (part: string, doc: string, revised: string) => ({ maker: 'Texas Instruments', part, doc, revised });
-/** A two-input function table (inputs A and B, output Y), rows as the datasheet lists them. */
 const table2 = (rows: [string, string, string][]): FunctionTable => ({ scope: 'gate', inputs: ['A', 'B'], outputs: ['Y'], rows: rows.map(([a, b, y]) => ({ in: [a, b], out: [y] })) });
 
 const IC7408: ChipInfo = {
@@ -50,7 +44,6 @@ const IC7486: ChipInfo = {
   outputOhms: EXAMPLE_OUTPUT_OHMS, // example value, see common.ts
 };
 
-/** 74HC04: 1A 1 -> 1Y 2, 2A 3 -> 2Y 4, 3A 5 -> 3Y 6, 4A 9 -> 4Y 8, 5A 11 -> 5Y 10, 6A 13 -> 6Y 12. */
 const IC7404: ChipInfo = {
   number: '74HC04',
   pinNames: {
@@ -71,7 +64,7 @@ const IC7404: ChipInfo = {
   outputOhms: EXAMPLE_OUTPUT_OHMS, // example value, see common.ts
 };
 
-/** 74HC02: each gate's output comes first. 1Y 1, 1A 2, 1B 3; 2Y 4, 2A 5, 2B 6; 3A 8, 3B 9, 3Y 10; 4A 11, 4B 12, 4Y 13. */
+/** Each gate's output comes first. */
 const IC7402: ChipInfo = {
   number: '74HC02',
   pinNames: {

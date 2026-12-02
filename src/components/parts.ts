@@ -1,7 +1,7 @@
-/** The simple parts: wire, resistor, LED and push-button switch. */
+/** The simple parts. */
 import type { ComponentDef, LedModel } from './types';
 
-/** Example values for a small indicator LED: off below 1.6 V, then 20 ohms; overloaded above 30 mA; one model for every colour. */
+/** Example values for every colour. */
 export const LED_MODEL: LedModel = {
   vOn: 1.6,
   rOn: 20,
@@ -18,7 +18,7 @@ export const simpleParts = {
     footprint: { kind: 'any' },
     colors: ['red', 'black', 'yellow', 'orange'],
     defaults: { color: 'red' },
-    // Optional prop `bends`: corners, shape only (a jumper wire is insulated: only its ends connect).
+    // `bends` are shape only.
     propsProblem: (props, board) => {
       const bends = props.bends;
       if (bends === undefined) return null;
@@ -34,7 +34,7 @@ export const simpleParts = {
     pins: ['lead1', 'lead2'],
     pinRoles: { lead1: { role: 'lead', n: 1 }, lead2: { role: 'lead', n: 2 } },
     footprint: { kind: 'any' },
-    // Example value: one common resistor, 220 ohms (red = 2, red = 2, brown = ×10, gold = 5 %).
+    // Example value.
     defaults: { ohms: 220, bands: ['red', 'red', 'brown', 'gold'] },
     toElements: (part, nodeOf) => [{ id: part.id, kind: 'resistor', a: nodeOf.lead1, b: nodeOf.lead2, ohms: Number(part.props.ohms) }],
   },
@@ -42,7 +42,6 @@ export const simpleParts = {
   led: {
     type: 'led',
     pins: ['anode', 'cathode'],
-    // The longer leg (anode) goes to the higher (positive) voltage.
     pinRoles: { anode: { role: 'anode' }, cathode: { role: 'cathode' } },
     footprint: { kind: 'any' },
     colors: ['red', 'yellow'],
@@ -52,11 +51,11 @@ export const simpleParts = {
 
   microswitch: {
     type: 'microswitch',
-    // Momentary changeover switch: COM touches 0 when released, 1 when pressed. Pins COM, 1, 0 in every other hole.
+    // COM touches 0 when released, 1 when pressed.
     pins: ['COM', '1', '0'],
     pinRoles: { COM: { role: 'switch-com' }, '1': { role: 'switch-1' }, '0': { role: 'switch-0' } },
     footprint: { kind: 'line', spacing: 2 },
-    // held: kept pressed down until clicked again.
+    // held: stays pressed until clicked again.
     defaults: { pressed: false, held: false },
     runtimeProps: ['pressed', 'held'],
     toElements: (part, nodeOf) => [

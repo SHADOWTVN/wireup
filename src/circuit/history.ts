@@ -1,13 +1,8 @@
-/**
- * Undo and redo: a list of board changes, each kept as the circuit's state before and after it.
- * Only what is built counts (placing, moving, removing, reshaping, clearing, loading, and the
- * I/O board's cable setup); pressing switches, the power, the clock and the keypad are not. No React, so it can be tested.
- */
+/** Undo and redo of board changes. */
 import type { IoSetup } from '../board/ioboard';
 import type { CircuitState } from './circuit';
 import { partRefIn, type PartRef } from './labels';
 
-/** What a step did, as data: the UI turns it into words ("Wire 3 placed"). */
 export type StepWhat =
   | { kind: 'placed' | 'moved' | 'removed' | 'reshaped'; ref: PartRef }
   | { kind: 'cleared' }
@@ -15,7 +10,6 @@ export type StepWhat =
   | { kind: 'setup'; setup: IoSetup }
   | { kind: 'changed' };
 
-/** The circuit, and the setup when the I/O board is attached. */
 export type BenchState = CircuitState & { setup?: IoSetup };
 
 export interface Step {
@@ -25,18 +19,14 @@ export interface Step {
 }
 
 export interface History {
-  /** Oldest first; the last one is undone next. */
   past: Step[];
-  /** The steps undone, the last one redone next. */
   future: Step[];
 }
 
-/** How many steps are kept: the oldest go first. */
 export const HISTORY_LIMIT = 100;
 
 export const emptyHistory = (): History => ({ past: [], future: [] });
 
-/** A new change: it goes on top, and the steps that were undone can no longer be redone. */
 export function record(h: History, step: Step, limit = HISTORY_LIMIT): History {
   return { past: [...h.past, step].slice(-limit), future: [] };
 }
@@ -53,10 +43,8 @@ export function redo(h: History): { history: History; step: Step } | null {
 
 const key = (s: BenchState) => JSON.stringify([s.parts, s.setup ?? null]);
 
-/** Whether two states hold the same parts in the same holes with the same shape, and the same setup. */
 export const sameBoard = (a: BenchState, b: BenchState): boolean => key(a) === key(b);
 
-/** What changed from `before` to `after`: the setup, or the one part it touched. */
 export function describeStep(before: BenchState, after: BenchState): StepWhat {
   if (before.setup !== after.setup && after.setup && JSON.stringify(before.parts) === JSON.stringify(after.parts)) return { kind: 'setup', setup: after.setup };
   const was = new Map(before.parts.map((p) => [p.id, p]));
@@ -73,18 +61,15 @@ export function describeStep(before: BenchState, after: BenchState): StepWhat {
   return { kind: moved ? 'moved' : 'reshaped', ref: partRefIn(part, after.parts) };
 }
 
-/** The history of one circuit: call `note` after every change; `undo` and `redo` put the board back. */
 export interface Tracker {
-  /** The circuit may have changed: record it, named by `what` or by what changed. Returns whether a step was added. */
+  /** Returns whether a step was added. */
   note(what?: StepWhat): boolean;
   undo(): StepWhat | null;
   redo(): StepWhat | null;
-  /** What undo and redo would do next, or null. */
   nextUndo(): StepWhat | null;
   nextRedo(): StepWhat | null;
 }
 
-/** What a tracker records: a circuit, or the circuit with the I/O board's setup. */
 export interface Undoable {
   state(): BenchState;
   restore(state: BenchState): void;

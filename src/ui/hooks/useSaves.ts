@@ -1,4 +1,4 @@
-/** Saved circuits: autosave, named saves, export and import. All in the browser. */
+/** Saved circuits in the browser. */
 import { useEffect, useMemo, useState } from 'react';
 import type { Breadboard } from '../../board/breadboard';
 import type { IoSetup } from '../../board/ioboard';
@@ -23,12 +23,9 @@ export interface SavesOptions {
   store: KeyValueStore | null;
   board: Breadboard;
   circuit: Circuit;
-  /** Changes whenever the circuit changes. */
   version: number;
-  /** The I/O board's setup now, saved with the circuit. */
   setup: IoSetup;
   say(text: Text, warn?: boolean): void;
-  /** Called with a checked save once the user confirms loading it. */
   onLoad(save: SavedCircuit, name: string): void;
 }
 
@@ -37,7 +34,7 @@ export function useSaves({ store, board, circuit, version, setup, say, onLoad }:
   const [autosaveProblem, setAutosaveProblem] = useState<Msg | null>(null);
   const reread = () => setListVersion((v) => v + 1);
 
-  // Autosave after every change. Runtime state (pressed switches) is not saved.
+  // Autosave after every change.
   useEffect(() => {
     if (!store) return;
     const r = writeAutosave(store, makeSave(circuit, 'Autosave', new Date(), setup));
@@ -85,8 +82,7 @@ export function useSaves({ store, board, circuit, version, setup, say, onLoad }:
       a.href = url;
       a.download = exportFileName();
       a.click();
-      // Revoke the link a little later: revoking it straight after the click can cancel the download
-      // in some browsers.
+      // Revoking at once can cancel the download in some browsers.
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       const n = list.saves.length;
       say(msg('saves.exported', { n }));

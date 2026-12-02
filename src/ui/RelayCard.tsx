@@ -1,4 +1,4 @@
-/** The relay's info card (double-click a relay, or Enter on a selected one); same look and behaviour as the chip and hex cards. */
+/** The relay card. */
 import { useEffect, useRef } from 'react';
 import type { Circuit } from '../circuit/circuit';
 import type { Part } from '../components/catalog';

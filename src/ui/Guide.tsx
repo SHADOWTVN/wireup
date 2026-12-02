@@ -1,4 +1,4 @@
-/** The guide: four short steps, opened by itself on the first visit and by the "?" button. A modal dialog. */
+/** The guide dialog. */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { BreadboardConfig } from '../board/breadboard';
 import { t, type Lang } from '../i18n';
@@ -12,13 +12,8 @@ export interface GuideProps {
   onClose(): void;
 }
 
-/** How many paragraphs each step has: guide.<step>.1 ... guide.<step>.n. */
 const PARAGRAPHS: Record<GuideStep, number> = { start: 3, breadboard: 3, power: 2, more: 3 };
 
-/**
- * A piece of the breadboard: eight columns, rows A-E and F-J on either side of the channel, and the
- * power strip below. Column 3, rows A-E, is outlined in amber; column 6, rows F-J, in green; the red (+) line in red.
- */
 function BoardDiagram() {
   const cols = [1, 2, 3, 4, 5, 6, 7, 8];
   const x = (c: number) => 34 + (c - 1) * 30;
@@ -75,7 +70,7 @@ export function Guide({ config, lang, onLang, langNames, onClose }: GuideProps) 
   const id = GUIDE_STEPS[step];
   const last = step === GUIDE_STEPS.length - 1;
 
-  // Focus moves into the guide, to the step's title, and goes back where it was when the guide closes.
+  // Focus moves in, and back out when it closes.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     return () => before?.focus?.({ preventScroll: true });

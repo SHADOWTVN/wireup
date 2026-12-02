@@ -1,4 +1,4 @@
-/** "Parts on the board": one line per part; click a line to select that part. */
+/** The parts list. */
 import type { Circuit } from '../circuit/circuit';
 import type { BenchResult } from '../sim/bench';
 import { t } from '../i18n';
@@ -11,7 +11,6 @@ export interface PartsListProps {
   result: BenchResult;
   selectedId: string | null;
   onSelect(id: string | null): void;
-  /** Whether the panel is open, and the click on its title. */
   fold: { open: boolean; onToggle(): void };
 }
 

@@ -1,4 +1,4 @@
-/** The chip card: a chip's pinout and pin levels; not modal, so it follows the language switch. */
+/** The chip card, which is not modal. */
 import { useEffect, useRef } from 'react';
 import type { Circuit } from '../circuit/circuit';
 import type { Part } from '../components/catalog';
@@ -18,7 +18,6 @@ const PAD = 28;
 const BODY_H = 64;
 const PIN = 16;
 
-/** The chip from above: notch on the left, pins 1..n/2 along the bottom, the rest along the top. */
 function Pinout({ pins, perSide, number }: { pins: CardPin[]; perSide: number; number: string }) {
   const w = PAD * 2 + perSide * SLOT;
   const top = 34;
@@ -62,16 +61,14 @@ export function ChipCard({ part, circuit, result, onClose }: ChipCardProps) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const card = chipCard(part, circuit, result);
 
-  // Focus the card when it opens; give the focus back when it closes. Never
-  // scroll the page for it: the card is fixed in place, and a scroll could hide
-  // the language switch.
+  // Focus without scrolling the page.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     closeRef.current?.focus({ preventScroll: true });
     return () => before?.focus?.({ preventScroll: true });
   }, [part.id]);
 
-  // A click outside the card closes it; the language switch does not count as outside.
+  // Clicks outside close it, except on the language switch.
   useEffect(() => {
     const down = (e: PointerEvent) => {
       const el = e.target as Element | null;

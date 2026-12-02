@@ -1,14 +1,10 @@
-/**
- * Simulation engine, DC only: nodes joined by wires form groups; + and ground in one group is a short;
- * otherwise nodal analysis solves every group, with each LED guessed off or on (vOn + rOn) until stable.
- * No capacitors, time or transistors.
- */
+/** DC solver: nodal analysis, each LED guessed off or on until stable. */
 import type { Element, LedElement, Netlist, ResistorElement } from './netlist';
 
 /** Tiny leak to ground so unconnected nodes do not break the maths. */
 const GMIN = 1e-12;
 const MAX_ITERATIONS = 100;
-/** Example value: the supply's protection trips above 3 A. */
+/** Example value. */
 const SUPPLY_TRIP_CURRENT_A = 3;
 
 export type SupplyStatus = 'off' | 'on' | 'overload';
@@ -17,7 +13,6 @@ export interface SupplyInfo {
   status: SupplyStatus;
   volts: number;
   currentA: number;
-  /** Why the protection cut the power, while status is 'overload'. */
   trip?: 'short' | 'overcurrent';
 }
 
@@ -26,7 +21,6 @@ export interface LedState {
   state: 'off' | 'lit' | 'overloaded';
   currentA: number;
   volts: number;
-  /** 0 (off) to 1 (full brightness). */
   brightness: number;
   reverseBiased: boolean;
 }
@@ -39,7 +33,6 @@ export interface ResistorState {
 
 export type ElementState = LedState | ResistorState;
 
-/** Warnings as codes plus values; the UI turns them into words. */
 export type SimWarning =
   | { code: 'short-circuit' }
   | { code: 'led-overloaded'; elementId: string; mA: number }
@@ -50,11 +43,11 @@ export interface SimResult {
   supply: SupplyInfo;
   converged: boolean;
   warnings: SimWarning[];
-  /** Voltage of a node, or null if the power is off or the node is floating. */
+  /** Null if unpowered or floating. */
   voltageOf(nodeId: string): number | null;
   isFloating(nodeId: string): boolean;
   element(id: string): ElementState | undefined;
-  /** True if two nodes are joined by wires alone. */
+  /** Joined by wires alone. */
   sameGroup(a: string, b: string): boolean;
 }
 
@@ -85,7 +78,7 @@ class UnionFind {
   }
 }
 
-/** Solve A x = b by Gaussian elimination with partial pivoting. Null if singular. */
+/** Gaussian elimination; null if singular. */
 export function solveLinearSystem(A: Float64Array[], b: Float64Array): Float64Array | null {
   const n = b.length;
   for (let col = 0; col < n; col++) {
@@ -167,7 +160,7 @@ export function solve(netlist: Netlist): SimResult {
   if (!supply.on) {
     setAllIdle();
   } else if (gPlus === gGnd) {
-    // A short trips the overload protection: output drops to about 0 V.
+    // A short trips the protection.
     supplyInfo.status = 'overload';
     supplyInfo.trip = 'short';
     warnings.push({ code: 'short-circuit' });
@@ -180,8 +173,7 @@ export function solve(netlist: Netlist): SimResult {
     const gv = op.groupVoltage;
 
     let supplyCurrent = 0;
-    // Per-part current warnings wait until the supply is known not to trip: after a trip no current
-    // flows, so they would describe currents that are not there (the trip warning says what happened).
+    // Part warnings only if the supply stays on.
     const partWarnings: SimWarning[] = [];
     for (const d of devices) {
       const vd = (gv.get(d.p) ?? 0) - (gv.get(d.q) ?? 0);
@@ -247,7 +239,6 @@ export function solve(netlist: Netlist): SimResult {
   };
 }
 
-/** Nodal analysis with LED on/off guesses refined until stable. */
 function solveOperatingPoint(devices: Device[], gPlus: string, gGnd: string, volts: number) {
   const fixed = new Map<string, number>([
     [gPlus, volts],

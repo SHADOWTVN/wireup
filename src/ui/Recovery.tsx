@@ -1,8 +1,4 @@
-/**
- * The recovery screen: shown by the error boundary around the app (src/main.tsx) when the app stops
- * because of an error, instead of a blank page. It depends on nothing of the app's state: the
- * language comes from storage (English if that fails), and nothing here may throw.
- */
+/** The recovery screen, which never throws. */
 import { Component, useEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
 import { LANG_KEY, type Lang } from '../i18n';
 import { el } from '../i18n/el';
@@ -14,7 +10,6 @@ const KEYS = ['recover.title', 'recover.body', 'recover.startEmpty', 'recover.re
 type RecoveryKey = (typeof KEYS)[number];
 export type RecoveryTexts = Record<RecoveryKey, string>;
 
-/** The language saved in `store` ('el' or 'en'); English if there is none or it cannot be read. */
 export function savedLang(store: Pick<KeyValueStore, 'getItem'> | null): Lang {
   try {
     return store?.getItem(LANG_KEY) === 'el' ? 'el' : 'en';
@@ -23,10 +18,6 @@ export function savedLang(store: Pick<KeyValueStore, 'getItem'> | null): Lang {
   }
 }
 
-/**
- * The screen's texts in `lang`, from the dictionaries. They are imported by this file, so they are there
- * whenever this screen is; the typecheck makes sure each text exists, in both languages.
- */
 export function recoveryTexts(lang: Lang): RecoveryTexts {
   const dict = lang === 'el' ? el : en;
   const out = {} as RecoveryTexts;
@@ -34,7 +25,6 @@ export function recoveryTexts(lang: Lang): RecoveryTexts {
   return out;
 }
 
-/** The error's message alone, for the details; never throws. */
 export function errorMessage(error: unknown): string {
   try {
     if (error instanceof Error) return error.message || error.name;
@@ -44,10 +34,7 @@ export function errorMessage(error: unknown): string {
   }
 }
 
-/**
- * "Start with an empty board": move the autosave aside (kept under its own key, not deleted), then
- * reload. Without storage it still reloads; if the autosave could not be moved, the same board loads again.
- */
+/** Moves the autosave aside, then reloads. */
 export function startEmptyBoard(store: KeyValueStore | null, reload: () => void): void {
   try {
     if (store) keepUnrestorableAutosave(store);
@@ -56,7 +43,6 @@ export function startEmptyBoard(store: KeyValueStore | null, reload: () => void)
   }
 }
 
-/** Reload the page; never throws. */
 function reloadPage(): void {
   try {
     window.location.reload();
@@ -67,12 +53,10 @@ function reloadPage(): void {
 
 export interface RecoveryScreenProps {
   error: unknown;
-  /** Storage for the language and the autosave; read from the browser when left out. */
   store?: KeyValueStore | null;
   reload?: () => void;
 }
 
-/** The screen itself: what happened, two ways on, and the error's message for bug reports. */
 export function RecoveryScreen({ error, store, reload = reloadPage }: RecoveryScreenProps) {
   const st = store === undefined ? browserStore() : store;
   const lang = savedLang(st);
@@ -107,7 +91,6 @@ export function RecoveryScreen({ error, store, reload = reloadPage }: RecoverySc
   );
 }
 
-/** Around the app: an error during rendering (or rethrown from the clock's frame loop) shows the recovery screen. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean; error: unknown }> {
   state = { failed: false, error: null as unknown };
 

@@ -1,8 +1,4 @@
-/**
- * Structural checks: mistakes visible in how the circuit is built, found without voltages (so also
- * with the power off), as codes plus the parts and pins involved. Only wires join nets here, so a short
- * through a pressed switch is left to the simulator.
- */
+/** Structural checks: mistakes found without voltages. */
 import type { Breadboard, Polarity } from '../board/breadboard';
 import type { IoBoard } from '../board/ioboard';
 import { inUse } from '../circuit/inUse';
@@ -10,17 +6,14 @@ import { partRefIn } from '../circuit/labels';
 import { chipBlocks, getType, pinKind, type ChipInfo, type Part } from '../components/catalog';
 import { netState, RAIL_NODE, type PinThing, type Thing } from './nets';
 
-/** A part's pin: what a warning points at on the board. */
 export interface PinRef {
   partId: string;
   pin: string;
 }
 
-/** An output: a chip's output pin, or an I/O board switch signal. */
 export type Source = PinThing | { kind: 'io'; signal: string; dir: 'out' };
 
 export type StructuralCheck =
-  /** + and ground joined by wires alone. */
   | { code: 'short-circuit' }
   /** + on the chip's ground pin and ground on its power pin. */
   | { code: 'chip-power-reversed'; partId: string; chip: string; number: string; vcc: string; gnd: string }
@@ -35,15 +28,12 @@ export type StructuralCheck =
 
 export interface Found<W> {
   warning: W;
-  /** Parts to outline on the board (wires, chips, LEDs...). */
   parts: string[];
-  /** Pins to mark on the board. */
   pins: PinRef[];
 }
 
 const chipsOf = (parts: readonly Part[]) => parts.filter((p) => getType(p.type).chip);
 
-/** Every structural problem in the circuit, in a fixed order. */
 export function structuralChecks(board: Breadboard, parts: readonly Part[], io?: IoBoard): Found<StructuralCheck>[] {
   const net = netState(board, parts, io);
   const out: Found<StructuralCheck>[] = [];
@@ -53,8 +43,7 @@ export function structuralChecks(board: Breadboard, parts: readonly Part[], io?:
   const pinThing = (part: Part, pin: string) => net.byKey.get(`${part.id}:${pin}`)?.thing as PinThing;
   const wiresOn = (node: string) => parts.filter((w) => w.type === 'wire' && sameNet(board.nodeOfHole(w.pins.end1), node)).map((w) => w.id);
 
-  // + and ground joined. The wires to point at: those without which the short
-  // would be gone; all wires on the net if no single one is enough.
+  // A short: + and ground joined by wires.
   const shorted = sameNet(RAIL_NODE['+'], RAIL_NODE['-']);
   if (shorted) {
     const onNet = wiresOn(RAIL_NODE['+']);
@@ -70,8 +59,8 @@ export function structuralChecks(board: Breadboard, parts: readonly Part[], io?:
   for (const chip of chipsOf(parts)) {
     const def = getType(chip.type);
     const info = def.chip as ChipInfo;
-    if (!used.part(chip)) continue; // nothing wired to it yet
-    if (shorted) continue; // with + and ground joined, both lines are one: the short says it
+    if (!used.part(chip)) continue;
+    if (shorted) continue;
     const label = `U${partRefIn(chip, parts).n}`;
     const { vcc, gnd } = info.power;
     const v = nodeOf(chip, vcc);
@@ -89,7 +78,6 @@ export function structuralChecks(board: Breadboard, parts: readonly Part[], io?:
     }
   }
 
-  // Outputs: chip outputs (with whether they can turn off) and I/O board switches.
   const sources: { source: Source; node: string; tristate: boolean; pin?: PinRef }[] = [];
   for (const s of io?.signals ?? []) if (s.kind === 'out') sources.push({ source: { kind: 'io', signal: s.name, dir: 'out' }, node: s.node, tristate: false });
   for (const chip of chipsOf(parts)) {
@@ -101,7 +89,7 @@ export function structuralChecks(board: Breadboard, parts: readonly Part[], io?:
     }
   }
 
-  // A chip output (not a data pin, which is also an input) or a switch signal on a power line.
+  // Outputs on a power line.
   for (const s of sources) {
     const role = s.source.kind === 'pin' ? getType(s.source.type).pinRoles[s.source.pin] : null;
     if (role && pinKind(role) !== 'output') continue;
@@ -122,7 +110,7 @@ export function structuralChecks(board: Breadboard, parts: readonly Part[], io?:
     }
   }
 
-  // Floating inputs, on chips in use, for gates or blocks whose output is in use.
+  // Floating inputs.
   for (const chip of chipsOf(parts)) {
     const def = getType(chip.type);
     const info = def.chip as ChipInfo;
@@ -143,7 +131,6 @@ export function structuralChecks(board: Breadboard, parts: readonly Part[], io?:
   return out;
 }
 
-/** A pin that only listens and has nothing of its own to set its level: a chip input or control pin. */
 function isChipInput(t: Thing): boolean {
   if (t.kind !== 'pin' || !getType(t.type).chip) return false;
   const k = pinKind(getType(t.type).pinRoles[t.pin]);

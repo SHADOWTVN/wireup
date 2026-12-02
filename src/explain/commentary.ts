@@ -1,7 +1,4 @@
-/**
- * What a change to the circuit joins, as data: what each end or pin now touches, and plain facts
- * ("this input now follows that output"). It describes, never judges; src/i18n turns it into words.
- */
+/** What a change joins, as data. */
 import type { Breadboard } from '../board/breadboard';
 import type { IoBoard } from '../board/ioboard';
 import { partRefIn, type PartRef } from '../circuit/labels';
@@ -10,19 +7,16 @@ import { netState as state, type Placed, type PinThing, type Thing } from './net
 
 export type { PinThing, Thing } from './nets';
 
-/** What is on one net: the first few things, and how many more there are. */
 export interface OnNet {
   things: Thing[];
   more: number;
 }
 
-/** One end of a wire, or one pin of a part, and what its net holds (the part itself left out). */
 export interface End {
   pin: string;
   on: OnNet;
 }
 
-/** A plain fact about what the change joined or separated. */
 export type Fact =
   | { kind: 'power'; chip: PartRef; pin: string }
   | { kind: 'ground'; chip: PartRef; pin: string }
@@ -36,13 +30,11 @@ export interface Commentary {
   action: 'placed' | 'moved' | 'removed';
   subject: PartRef;
   type: ComponentType;
-  /** 'wire': two ends; 'part': a resistor, LED or switch, every pin; 'chip': a chip or relay, only the pins that touch something. */
+  /** 'chip' lists only the pins that touch something. */
   form: 'wire' | 'part' | 'chip';
-  /** For a removed part: what each end was on, as the board is now. */
   ends: End[];
-  /** For a chip or relay: how many more of its pins touch something. */
   moreEnds: number;
-  /** For a wire: both ends are on one net even without it (joined another way), so both list the same things. */
+  /** Both ends are on one net anyway. */
   sameNet: boolean;
   facts: Fact[];
   moreFacts: number;
@@ -60,7 +52,6 @@ const kindOf = (t: PinThing) => pinKind(getType(t.type).pinRoles[t.pin]);
 const listens = (t: Thing): t is PinThing => isChipPin(t) && ['input', 'control', 'inout'].includes(kindOf(t));
 const drives = (t: Thing): t is PinThing => isChipPin(t) && kindOf(t) === 'output';
 
-/** The fact two things on one net make, if any. */
 function factOf(a: Thing, b: Thing): Fact | null {
   for (const [x, y] of [
     [a, b],
@@ -100,13 +91,10 @@ const factKey = (f: Fact): string => {
   }
 };
 
-/** A copy of the parts to keep from before a change: the circuit changes its parts in place. */
+/** A copy, since the circuit changes its parts in place. */
 export const snapshot = (parts: readonly Part[]): Part[] => parts.map((p) => ({ ...p, pins: { ...p.pins }, props: { ...p.props } }));
 
-/**
- * What changed between two states of the circuit, as a Commentary. Null
- * unless exactly one part was placed, moved (to other holes) or removed.
- */
+/** Null unless exactly one part changed. */
 export function explainChange(board: Breadboard, before: readonly Part[], after: readonly Part[], io?: IoBoard): Commentary | null {
   const beforeIds = new Map(before.map((p) => [p.id, p]));
   const afterIds = new Map(after.map((p) => [p.id, p]));
@@ -123,7 +111,6 @@ export function explainChange(board: Breadboard, before: readonly Part[], after:
   const form: Commentary['form'] = subject.type === 'wire' ? 'wire' : def.chip || subject.type === 'relay' ? 'chip' : 'part';
   const isWire = form === 'wire';
 
-  // Things are listed from the board as it is now, leaving out the wire itself.
   const skipWire = isWire ? subject.id : undefined;
   const now = state(board, after, io, skipWire);
   const was = state(board, before, io, skipWire);
@@ -144,13 +131,12 @@ export function explainChange(board: Breadboard, before: readonly Part[], after:
 
   const facts: Fact[] = [];
   const seen = new Set<string>();
-  /** On a + or − line each input is simply fixed at 0 or 1, so "follows" an output there says nothing more. */
+  /** On a power line, "follows" adds nothing. */
   const add = (f: Fact | null, onRail = false) => {
     if (!f || seen.has(factKey(f)) || (onRail && f.kind === 'follows')) return;
     seen.add(factKey(f));
     facts.push(f);
   };
-  /** Joined by the change: on one net now, and not before. */
   const newlyJoined = (ka: string, kb: string) => full.now.joined(ka, kb) && !full.was.joined(ka, kb);
 
   if (current) {
@@ -168,8 +154,7 @@ export function explainChange(board: Breadboard, before: readonly Part[], after:
   }
 
   if (old) {
-    // Separated by the change: on one net before, and not now. One pair per
-    // wire (the first thing at each end), one per pin of a part.
+    // Separated by the change.
     if (isWire) {
       const [a, b] = def.pins.map((pin) => was.on(board.nodeOfHole(old.pins[pin])));
       const [x, y] = [a[0], b[0]];

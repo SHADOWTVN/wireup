@@ -1,20 +1,18 @@
-/** Nets: holes joined by metal (strips, rails, bridges, wires) and what sits on each; parts never join their sides. */
+/** Nets: holes joined by metal. */
 import { SUPPLY_GROUND, SUPPLY_PLUS, type Breadboard, type Polarity } from '../board/breadboard';
 import type { IoBoard } from '../board/ioboard';
 import { partRefIn, type PartRef } from '../circuit/labels';
 import { getType, pinBit, type ComponentType, type Part, type PinBit } from '../components/catalog';
 
-/** A part's pin that sits on a net. */
 export interface PinThing {
   kind: 'pin';
   ref: PartRef;
   type: ComponentType;
   pin: string;
-  /** Which bit of which group the pin carries, for chip pins such as A0 or S2. */
   bit: PinBit | null;
 }
 
-/** Something that can be on a net. Wires are never listed: they only join. */
+/** Wires are never listed: they only join. */
 export type Thing =
   | { kind: 'rail'; polarity: Polarity; volts: number }
   /** An I/O board signal: 'out' comes from a switch (M, M'), 'in' goes to an LED (0 to 7) or a display segment (a to g, DP). */
@@ -23,7 +21,6 @@ export type Thing =
 
 export const RAIL_NODE: Record<Polarity, string> = { '+': SUPPLY_PLUS, '-': SUPPLY_GROUND };
 
-/** Groups of joined nodes: the board's fixed connections plus the given wires. */
 export function nets(board: Breadboard, wires: readonly Part[]) {
   const parent = new Map<string, string>();
   const find = (x: string): string => {
@@ -48,13 +45,10 @@ export function nets(board: Breadboard, wires: readonly Part[]) {
   return find;
 }
 
-/** Every thing on the board in one state of the circuit, with the node it sits on. */
 export interface Placed {
   thing: Thing;
   node: string;
-  /** The part and pin, for pins. */
   partId?: string;
-  /** For sorting: rails, then the I/O board, then chip pins, then other parts. */
   order: number[];
 }
 
@@ -90,7 +84,6 @@ const byOrder = (a: Placed, b: Placed) => {
   return 0;
 };
 
-/** One state of the circuit, ready for questions. */
 export function netState(board: Breadboard, parts: readonly Part[], io: IoBoard | undefined, leaveOutWire?: string) {
   const find = nets(
     board,
@@ -99,13 +92,11 @@ export function netState(board: Breadboard, parts: readonly Part[], io: IoBoard 
   const things = placedThings(board, parts, io).sort(byOrder);
   const key = (p: Placed) => (p.thing.kind === 'pin' ? `${p.partId}:${p.thing.pin}` : p.thing.kind === 'rail' ? `rail:${p.thing.polarity}` : `io:${p.thing.signal}`);
   const byKey = new Map(things.map((p) => [key(p), p]));
-  /** The things on the net of `node`, without the pins of the part `skipPart`. */
   const on = (node: string | undefined, skipPart?: string): Placed[] => {
     if (!node) return [];
     const root = find(node);
     return things.filter((p) => (!skipPart || p.partId !== skipPart) && find(p.node) === root);
   };
-  /** True if the things with these keys are both on the board and on one net. */
   const joined = (ka: string, kb: string) => {
     const a = byKey.get(ka);
     const b = byKey.get(kb);

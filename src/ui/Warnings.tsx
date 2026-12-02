@@ -1,10 +1,9 @@
-/** The warnings, grouped by severity with colour, icon and heading (never colour alone); click to outline. */
+/** The warnings panel. */
 import type { Finding, Severity } from '../explain/warnings';
 import { SEVERITIES } from '../explain/warnings';
 import { findingText, t } from '../i18n';
 import { Fold } from './Fold';
 
-/** A small shape per severity: octagon, triangle, circle. */
 export function SeverityIcon({ severity }: { severity: Severity }) {
   return (
     <svg className={`severity-icon severity-${severity}`} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -32,15 +31,13 @@ export function SeverityIcon({ severity }: { severity: Severity }) {
 
 export interface WarningsProps {
   findings: readonly Finding[];
-  /** The warning outlined on the board, if any. */
   shownKey: string | null;
   onShow(key: string | null): void;
-  /** Whether the panel is open, and the click on its title. */
   fold: { open: boolean; onToggle(): void };
 }
 
 export function Warnings({ findings, shownKey, onShow, fold }: WarningsProps) {
-  // The count stays on the title when the panel is closed, coloured by the most serious warning.
+  // The count stays on the title when closed.
   const worst = SEVERITIES.find((s) => findings.some((f) => f.severity === s));
   const badge = (
     <span className={`fold-badge${worst ? ` severity-${worst}` : ' is-zero'}`} data-warning-count={findings.length}>

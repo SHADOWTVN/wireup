@@ -1,20 +1,17 @@
-/** A panel that opens and closes by its title: a button inside the heading, so Enter, Space and screen readers work. */
+/** A panel that opens and closes by its title. */
 import type { ReactNode } from 'react';
 
 export interface FoldProps {
   id: string;
   className: string;
   title: ReactNode;
-  /** Shown on the title, open or closed (e.g. how many warnings there are). */
   badge?: ReactNode;
-  /** Controls beside the title, shown only while open (e.g. a Clear button). */
+  /** Shown only while open. */
   extra?: ReactNode;
   open: boolean;
   onToggle(): void;
-  /** Heading level: 3 in the side column, 2 for the section under the board. */
   level?: 2 | 3;
   children: ReactNode;
-  /** Extra attributes for the section, e.g. aria-live. */
   live?: boolean;
 }
 

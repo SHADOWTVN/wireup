@@ -1,4 +1,4 @@
-/** Where the I/O board's connectors and ribbon cables are drawn on the breadboard. Pure geometry. */
+/** Where the I/O board's connectors are drawn. */
 import type { IoBoard } from '../board/ioboard';
 import type { Layout } from './layout';
 
@@ -29,7 +29,7 @@ export function connectorDrawings(layout: Layout, io: IoBoard): ConnectorDrawing
   });
 }
 
-/** The column numbers a ribbon cable passes over: drawn again on top of it, so they stay readable. */
+/** Drawn again on top of a ribbon, so they stay readable. */
 export function numbersOverRibbons(layout: Layout, drawings: ConnectorDrawing[]): Layout['labels'] {
   return layout.labels.filter((l) => l.kind === 'col' && drawings.some((d) => l.y < d.yTop && l.x >= d.x0 && l.x <= d.x1));
 }

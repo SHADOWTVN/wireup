@@ -1,4 +1,4 @@
-/** Editing logic: what a click on a hole means while placing or moving; no React, so it can be tested. */
+/** Editing logic: what clicks mean while placing or moving. */
 import type { Circuit } from '../circuit/circuit';
 import { partRef } from '../circuit/labels';
 import { dipRows, getType, pinsFromClicks, type ComponentType, type PartProps } from '../components/catalog';
@@ -7,13 +7,11 @@ import type { Point } from './layout';
 
 export type Tool = 'select' | ComponentType;
 
-/** A placement in progress: the holes clicked so far. */
 export interface Pending {
   type: ComponentType;
   clicks: string[];
-  /** Set when an existing part is being moved rather than a new one placed. */
   movingId?: string;
-  /** For wires: corner positions so far (Shift+click). Shape only, not connections. */
+  /** Corners: shape only. */
   bends?: string[];
 }
 
@@ -24,7 +22,6 @@ export type ClickOutcome =
   /** The click was refused; `pending` is unchanged. */
   | { kind: 'refused'; pending: Pending | null; message: Text };
 
-/** First instruction when a placing tool is chosen. */
 export function firstInstruction(type: ComponentType): Msg {
   const def = getType(type);
   if (def.footprint.kind === 'dip') {
@@ -35,15 +32,11 @@ export function firstInstruction(type: ComponentType): Msg {
   return msg('ed.partFirst', { type, pin: def.pins[0] });
 }
 
-/**
- * A part was removed: a move of that part is cancelled (null), so the next click starts afresh;
- * a placement or a move of another part stays as it was.
- */
+/** Removing the part being moved cancels the move. */
 export function pendingAfterRemove(pending: Pending | null, partId: string): Pending | null {
   return pending?.movingId === partId ? null : pending;
 }
 
-/** Start moving an existing part: its pins are clicked again, like placing it. */
 export function startMove(circuit: Circuit, partId: string): { pending: Pending; message: Msg } | null {
   const part = circuit.getPart(partId);
   if (!part) return null;
@@ -58,7 +51,6 @@ export function startMove(circuit: Circuit, partId: string): { pending: Pending;
   return { pending: { type: part.type, clicks: [], movingId: partId }, message };
 }
 
-/** Backspace while drawing a wire: remove its last corner. Null if there is none. */
 export function removeLastBend(pending: Pending | null): { pending: Pending; message: Msg } | null {
   if (!pending?.bends?.length) return null;
   const bends = pending.bends.slice(0, -1);
@@ -68,7 +60,6 @@ export function removeLastBend(pending: Pending | null): { pending: Pending; mes
 const sameList = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((x, i) => x === b[i]);
 const cornersText = (n: number) => msg('ed.corners', { n });
 
-/** A click on a hole while placing or moving; for wires, Shift+click after the first end adds a corner (shape only). */
 export function clickHole(
   circuit: Circuit,
   pending: Pending | null,
@@ -130,7 +121,7 @@ export function clickHole(
         ? { kind: 'moved', partId: movingId, message: [msg('ed.reshaped', { ref }), cornersText(bends.length)] }
         : { kind: 'moved', partId: movingId, message: msg('ed.sameHoles', { ref }) };
     }
-    // Chips and relays move as one piece: name only the pin they are placed by, not every pin.
+    // Chips and relays: name only the pin they are placed by.
     const anchor = def.footprint.kind === 'dip' ? String(2 * def.footprint.pinsPerSide) : def.footprint.kind === 'relay' ? 'coilE' : null;
     const anchorChange = anchor ? moved.changes.find((c) => c.pin === anchor) : undefined;
     const movedMsg = !anchorChange
@@ -147,20 +138,18 @@ export function clickHole(
   return { kind: 'placed', partId: part.id, message: msg('ed.placed', { ref: partRef(part, circuit) }) };
 }
 
-/* Reshaping a wire by dragging its corners: the ends never move, and nothing changes until it is dropped on the board. */
+/* Reshaping a wire by dragging its corners. */
 
-/** A drag only starts once the pointer has moved this far, in screen pixels, so a plain click still selects. */
+/** So a plain click still selects. */
 export const DRAG_THRESHOLD_PX = 4;
 
-/** Where a press on a selected wire landed: on a corner, or on the stretch after path point `index`. */
 export type BendTarget = { kind: 'corner'; index: number } | { kind: 'segment'; index: number };
 
-/** A wire corner being dragged. `index` is its place in the corner list; `inserted` if this drag made it. */
 export interface BendDrag {
   partId: string;
   index: number;
   inserted: boolean;
-  /** The pointer, in board units: the corner follows it until it is dropped on a hole. */
+  /** In board units. */
   at: Point;
 }
 
@@ -176,7 +165,7 @@ const distToSegment = (p: Point, a: Point, b: Point) => {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 };
 
-/** What a press at `p` on a wire grabs: a corner within `grab`, else the nearest stretch; null near the ends. */
+/** Null near the ends. */
 export function bendTarget(path: Point[], p: Point, grab: number): BendTarget | null {
   const near = (q: Point) => Math.hypot(p.x - q.x, p.y - q.y) <= grab;
   if (near(path[0]) || near(path[path.length - 1])) return null;
@@ -186,14 +175,12 @@ export function bendTarget(path: Point[], p: Point, grab: number): BendTarget | 
   return { kind: 'segment', index: best };
 }
 
-/** Start dragging: an existing corner, or a new one inserted on the stretch that was grabbed. */
 export function startBendDrag(circuit: Circuit, partId: string, target: BendTarget, at: Point): BendDrag | null {
   if (circuit.getPart(partId)?.type !== 'wire') return null;
   if (target.kind === 'corner') return target.index < wireCorners(circuit, partId).length ? { partId, index: target.index, inserted: false, at } : null;
   return { partId, index: target.index, inserted: true, at };
 }
 
-/** The wire's path while dragging, in board units: the dragged corner follows the pointer. */
 export function dragPath(circuit: Circuit, drag: BendDrag, holeAt: (holeId: string) => Point | undefined): Point[] {
   const part = circuit.getPart(drag.partId);
   if (!part) return [];
@@ -202,7 +189,6 @@ export function dragPath(circuit: Circuit, drag: BendDrag, holeAt: (holeId: stri
   return [holeAt(part.pins.end1), ...corners, holeAt(part.pins.end2)].filter((q): q is Point => !!q);
 }
 
-/** The hole nearest to `p`, or null if none is within `maxDist` (the pointer is off the board's holes). */
 export function nearestHole(holes: Map<string, Point>, p: Point, maxDist: number): string | null {
   let best: string | null = null;
   let bestDist = maxDist;
@@ -221,13 +207,12 @@ export interface BendOutcome {
   message: Text;
 }
 
-/** Leave the wire as it was. */
 export function cancelBendDrag(circuit: Circuit, drag: BendDrag): BendOutcome {
   const part = circuit.getPart(drag.partId);
   return { changed: false, message: msg('ed.unchanged', { ref: part ? partRef(part, circuit) : null }) };
 }
 
-/** Drop the corner on `holeId`; null means it was let go off the board, which cancels the drag. */
+/** Null: dropped off the board, which cancels. */
 export function finishBendDrag(circuit: Circuit, drag: BendDrag, holeId: string | null): BendOutcome {
   const part = circuit.getPart(drag.partId);
   if (!part || holeId === null) return cancelBendDrag(circuit, drag);
@@ -247,7 +232,6 @@ export function finishBendDrag(circuit: Circuit, drag: BendDrag, holeId: string 
   return { changed: true, message: [drag.inserted ? msg('ed.cornerAdded', { hole: holeId }) : msg('ed.cornerMoved', { hole: holeId }), cornersText(after.length)] };
 }
 
-/** Double-click on a corner: remove it. */
 export function removeCorner(circuit: Circuit, partId: string, index: number): BendOutcome {
   const part = circuit.getPart(partId);
   const before = wireCorners(circuit, partId);

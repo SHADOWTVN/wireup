@@ -1,4 +1,4 @@
-/** What the board outlines for the chosen warning: its parts, and the holes of its pins. */
+/** What the board outlines for the chosen warning. */
 import type { Part } from '../components/catalog';
 import type { Finding } from '../explain/warnings';
 

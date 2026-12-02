@@ -1,4 +1,4 @@
-/** The breadboard as an SVG drawing: how things look, never how they behave. */
+/** The breadboard drawing. */
 import { memo, useRef, type MouseEvent, type PointerEvent } from 'react';
 import type { Part } from '../components/catalog';
 import type { BenchResult } from '../sim/bench';
@@ -9,7 +9,7 @@ import type { Layout, Point } from './layout';
 import { drawingOrder } from './order';
 import { LED_COLORS, PartView, pointList, WIRE_COLORS, WireView } from './parts';
 
-/** The board itself: bodies, printed lines, labels and holes. Drawn once. */
+/** Drawn once. */
 const StaticBoard = memo(function StaticBoard({ layout }: { layout: Layout }) {
   const P = layout.pitch;
   const s = 0.44 * P;
@@ -76,17 +76,13 @@ function Defs() {
   );
 }
 
-/** What to draw while a part is being placed. */
 export interface Preview {
-  /** The first hole clicked. */
   from: string;
-  /** Where the pointer is now, in board units. */
+  /** In board units. */
   to: Point | null;
-  /** Holes that would be accepted as the next click (for switches). */
+  /** Holes accepted as the next click. */
   options: string[];
-  /** For wires: corners placed so far. */
   bends: string[];
-  /** 'wire' draws a coloured line; other parts a thin grey lead. */
   kind: 'wire' | 'lead';
   color: string;
 }
@@ -95,36 +91,26 @@ export interface BoardProps {
   layout: Layout;
   parts: Part[];
   result: BenchResult;
-  /** Holes to outline as one connected group. */
   highlight: string[];
-  /** What the chosen warning is about: parts and pin holes, outlined (no text). */
   flagged?: { parts: string[]; holes: string[] } | null;
-  /** Display names, e.g. { 'ic7408-3': 'U1' }. */
   labels: Record<string, string>;
-  /** The I/O board's ribbon connectors, if attached. */
   connectors: ConnectorDrawing[];
   selectedId: string | null;
   zoom: number;
-  /** True while placing or moving a part: clicks go to holes, not parts. */
+  /** Clicks go to holes, not parts. */
   placing: boolean;
   preview: Preview | null;
   onHoverHole(holeId: string | null): void;
   onClickHole(holeId: string, shiftKey: boolean): void;
   onClickPart(partId: string): void;
-  /** Pointer pressed on a part (used to press switches). */
   onPointerDownPart(partId: string, shiftKey: boolean): void;
   onPointerMoveBoard(point: Point): void;
-  /** A wire being reshaped: its path while the drag lasts. */
   bendDrag: { partId: string; path: Point[] } | null;
-  /** Pointer pressed anywhere on the board; `press` is set when it grabbed the selected wire. */
   onPointerDownBoard(press: { partId: string; target: BendTarget } | null, screen: Point): void;
-  /** Pointer moved with the button down. */
   onDragMove(point: Point, screen: Point): void;
   onPointerUpBoard(point: Point): void;
   onDoubleClickCorner(partId: string, index: number): void;
-  /** A chip was double-clicked (not while placing): open its card. */
   onDoubleClickCard(partId: string): void;
-  /** The pointer moved over the board: the part under it (null if none), for the hover hint. */
   onHintMove(e: { clientX: number; clientY: number; buttons: number }, partId: string | null): void;
   ariaLabel: string;
 }
@@ -135,7 +121,6 @@ export function Board(props: BoardProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const target = (e: MouseEvent | PointerEvent) => e.target as Element;
 
-  // Convert screen coordinates to board units.
   const toBoard = (e: MouseEvent): Point | null => {
     const svg = svgRef.current;
     const ctm = svg?.getScreenCTM();
@@ -182,7 +167,6 @@ export function Board(props: BoardProps) {
     }
   }
 
-  // The selected wire's corners, as handles to drag (not while placing).
   const selectedWire = !placing ? parts.find((p) => p.id === selectedId && p.type === 'wire') : undefined;
   const wirePath = (part: Part): Point[] =>
     [part.pins.end1, ...((part.props.bends as string[] | undefined) ?? []), part.pins.end2].map((h) => layout.hole.get(h) as Point);
@@ -214,7 +198,7 @@ export function Board(props: BoardProps) {
       style={{ width: `${zoom * 100}%` }}
       role="img"
       aria-label={ariaLabel}
-      // Focusable, so that after a click on the board the keyboard (Enter, Delete, Space) talks to the board, not to the last button clicked.
+      // Focusable, so keys reach the board.
       tabIndex={0}
       onMouseOver={(e: MouseEvent) => {
         const id = target(e).getAttribute('data-hole');
@@ -279,7 +263,7 @@ export function Board(props: BoardProps) {
             <rect x={c.x0} y={c.yTop} width={c.x1 - c.x0} height={c.yBottom - c.yTop} rx={0.25 * P} className="connector-body" />
             <rect x={c.x0 + 0.12 * P} y={c.yTop + 0.12 * P} width={c.x1 - c.x0 - 0.24 * P} height={c.yBottom - c.yTop - 0.24 * P} rx={0.12 * P} className="connector-label" />
             {c.labels.map((l, i) => {
-              // A complement ("A̅"): the letter with a real bar over it, which stays visible when small.
+              // A complement: drawn with a real bar.
               const bar = l.text.endsWith('\u0305');
               const text = bar ? l.text.slice(0, -1) : l.text;
               const mid = (c.yTop + c.yBottom) / 2;

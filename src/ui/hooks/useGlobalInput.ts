@@ -1,10 +1,10 @@
-/** Listening to the whole page: the keyboard, and letting go of the mouse anywhere. */
+/** Page-wide keyboard and mouse release. */
 import { useEffect, useRef } from 'react';
 
 export interface GlobalInputHandlers {
   keyDown(e: KeyboardEvent): void;
   keyUp(e: KeyboardEvent): void;
-  /** The mouse button was let go (or the window lost focus). */
+  /** Or the window lost focus. */
   release(): void;
 }
 

@@ -1,7 +1,4 @@
-/**
- * The relay's info card in the current language; no React, so it can be tested. It states what the
- * relay model does (src/components/relay.ts, src/sim/timing.ts) and never says what to connect.
- */
+/** The relay card's content. */
 import type { Circuit } from '../circuit/circuit';
 import { getType, type Part, type PinRole, type RelayInfo } from '../components/catalog';
 import { num, partLabel, t } from '../i18n';
@@ -9,11 +6,8 @@ import type { BenchResult } from '../sim/bench';
 import { RELAY_TIMING } from '../sim/timing';
 
 export interface RelayCardPin {
-  /** The model's pin name: coilE, restE, poleE, activeE, coilF, restF, poleF, activeF. */
   pin: string;
-  /** The breadboard hole it sits in now. */
   hole: string;
-  /** What it is, in words ("coil pin (row E)", "pole, switch in row E"). */
   role: string;
 }
 
@@ -21,19 +15,15 @@ export interface RelayCard {
   partId: string;
   title: string;
   does: string;
-  /** Coil pins first, then each switch: rest contact, pole, active contact. */
   pins: RelayCardPin[];
   facts: string[];
   values: { label: string; value: string }[];
   valuesNote: string;
-  /** Pulled in or not, and the coil current; or that the power is off. */
   now: string;
 }
 
-/** The order the pins are listed in: the coil, then the switch in row E, then the switch in row F. */
 const PIN_ORDER = ['coilE', 'coilF', 'restE', 'poleE', 'activeE', 'restF', 'poleF', 'activeF'];
 
-/** The words for one relay pin's role. */
 function roleText(role: PinRole): string {
   switch (role.role) {
     case 'relay-coil':
@@ -49,7 +39,7 @@ function roleText(role: PinRole): string {
   }
 }
 
-/** The relay's state in words: released or pulled in, with the coil current; or that the power is off. Shared with the Parts panel. */
+/** Shared with the Parts panel. */
 export function relayStateText(part: Part, result: BenchResult): string {
   const st = result.relays[part.id];
   if (result.supply.status !== 'on') return t('insp.relayOff');

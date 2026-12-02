@@ -1,22 +1,19 @@
-/** Saved circuits: save under a name, load, delete, export and import a file. */
+/** The saved-circuits panel. */
 import { useRef, useState, type ChangeEvent } from 'react';
 import { getLang, render, t, type Msg } from '../i18n';
 import type { SaveSummary } from '../storage/store';
 import { Fold } from './Fold';
 
 export interface SavePanelProps {
-  /** False if the browser does not allow storage here. */
   available: boolean;
   saves: SaveSummary[];
   damaged: string[];
-  /** A problem with storage itself (for example, the autosave failed). */
   problem: Msg | null;
   onSave(name: string): void;
   onLoad(name: string): void;
   onDelete(name: string): void;
   onExport(): void;
   onImport(file: File): void;
-  /** Whether the panel is open, and the click on its title. */
   fold: { open: boolean; onToggle(): void };
 }
 

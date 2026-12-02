@@ -1,4 +1,4 @@
-/** The part inspector: what the selected part is, where its pins are, what it is doing. */
+/** The part inspector. */
 import { chipStateText } from './chipState';
 import { relayStateText } from './relayCardContent';
 import { Fold } from './Fold';
@@ -16,7 +16,6 @@ export interface InspectorProps {
   onRemove(): void;
   onToggleHold(): void;
   onStraighten(): void;
-  /** Whether the panel is open, and the click on its title. */
   fold: { open: boolean; onToggle(): void };
 }
 

@@ -1,4 +1,4 @@
-/** English screen text; every key must also be in el.ts. An entry is a string or a function of its values. */
+/** English screen text. */
 import type { Occupancy } from '../board/breadboard';
 import { ioSignalInfo, setupContents, type IoSetup, type IoSignalInfo } from '../board/ioboard';
 import type { StepWhat } from '../circuit/history';
@@ -10,27 +10,22 @@ import type { Driver } from '../sim/bench';
 import type { StorageProblem } from '../storage/format';
 import type { Fmt } from './types';
 
-/** How the language calls itself on the language switch. */
 export const nativeName = 'EN';
 
 type Role<R extends PinRole['role']> = Extract<PinRole, { role: R }>;
 const bitNote = (bit?: 'lsb' | 'msb') => (bit === 'lsb' ? ', least significant' : bit === 'msb' ? ', most significant' : '');
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** A structural warning while the power is off: what will happen once it is switched on. */
 const whenOn = (off: boolean | undefined, now: string, later: string) => (off ? `With the power off: when you switch it on, ${later}` : now);
-/** Pin words with a comma of their own ("rest contact, switch in row E") get a closing comma before the verb. */
+/** Pin words with a comma of their own get a closing comma before the verb. */
 const closed = (s: string) => (/,[^)]*$/.test(s) ? `${s},` : s);
-/** The setups, named by what they are for. */
 const setupName = (setup: IoSetup): string => (setup === 'three-cables' ? 'Keypad + hex display' : 'Switches + LEDs');
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-/** What a setup brings, counted from the connector table: "2 ribbon cables: 8 switches, 8 LEDs and the 7-segment display". */
 const setupDetail = (setup: IoSetup) => {
   const c = setupContents(setup === 'three-cables' ? 'three-cables' : 'two-cables');
   const items = [c.keypad ? 'keypad' : '', `${c.switches} switches`, `${c.leds} LEDs`, c.segmentDisplay ? 'the 7-segment display' : '', c.hexDisplay ? 'the hex display' : ''];
   return `${c.cables} ribbon cables: ${andList(items.filter(Boolean))}`;
 };
-/** One undo step in words: "Wire 3 placed", "board cleared". */
 const stepText = (w: StepWhat, f: Fmt): string => {
   switch (w.kind) {
     case 'placed':
@@ -73,7 +68,7 @@ export const en = {
   'app.powerOn': 'Power on.',
   'app.powerOff': 'Power off. Safe to change the circuit.',
   'app.clockReset': 'Clock reset to 0 ms. Nothing else changed.',
-  // The recovery screen after an error (src/ui/Recovery.tsx)
+  // The recovery screen
   'recover.title': 'Something went wrong',
   'recover.body': 'WireUp stopped because of an error. Your board was kept.',
   'recover.startEmpty': 'Start with an empty board',
@@ -374,7 +369,7 @@ export const en = {
   'hex.title': 'Hex display (16 inputs, four hex digits)',
   'hex.does':
     'The first line shows the 16 inputs L15–L0 as four hex digits, L15 first, with leading zeros. A digit with an input between the logic thresholds shows “?”. An input with nothing on it reads 0 (a weak pull-down). While you type on the keypad the first line keeps the value it had at the first ENTER; the second line shows what the keypad sends. Without power the display is dark.',
-  // The relay's info card (src/ui/relayCardContent.ts)
+  // The relay's info card
   'rcard.does': 'A relay with one coil and two switches. Current through the coil pulls the relay in; each switch has a pole that touches either its rest contact or its active contact.',
   'rcard.pinsTitle': 'Pins',
   'rcard.col.role': 'What it is',
@@ -682,7 +677,7 @@ export const en = {
   'storage.no-such-save': (p: { name: string }) => `There is no save called “${p.name}”.`,
   'storage.file-unreadable': 'That file is not a saved-circuits file: it cannot be read.',
 
-  // Connection comments: what a change joined, described, never judged
+  // Connection comments
   'cm.title': 'Connections',
   'cm.toggle': 'Explain connections',
   'cm.clear': 'Clear',

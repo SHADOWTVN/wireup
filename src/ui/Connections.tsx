@@ -1,4 +1,4 @@
-/** The Connections panel: the latest connection comments, newest first, with an on/off switch and Clear. */
+/** The Connections panel. */
 import { render, t } from '../i18n';
 import type { CommentEntry } from './commentary';
 import { Fold } from './Fold';
@@ -8,7 +8,6 @@ export interface ConnectionsProps {
   onToggle(on: boolean): void;
   comments: readonly CommentEntry[];
   onClear(): void;
-  /** Whether the panel is open, and the click on its title. */
   fold: { open: boolean; onToggle(): void };
 }
 

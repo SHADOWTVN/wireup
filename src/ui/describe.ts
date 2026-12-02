@@ -1,4 +1,4 @@
-/** Plain-language descriptions for the inspector and the parts list; no React, so it can be tested. */
+/** Plain-language descriptions of holes and parts. */
 import type { Breadboard } from '../board/breadboard';
 import { display, ioSignalInfo, type IoBoard } from '../board/ioboard';
 import type { Circuit } from '../circuit/circuit';
@@ -10,7 +10,6 @@ import type { LedState, ResistorState } from '../sim/engine';
 
 export { partLabel };
 
-/** What a hole is, what is in it, and (with power on) its voltage. */
 export function describeHole(holeId: string, board: Breadboard, circuit: Circuit, result: BenchResult, io?: IoBoard): string {
   const h = board.getHole(holeId);
   if (!h) return t('hole.none', { hole: holeId });
@@ -41,7 +40,6 @@ export function describeHole(holeId: string, board: Breadboard, circuit: Circuit
   return parts.join(' ');
 }
 
-/** One line for the parts list, e.g. "LED 1 (red): long leg (+) in M2.C35, ... Lit, 14.2 mA." */
 export function describePart(part: Part, circuit: Circuit, result: BenchResult): string {
   const def = getType(part.type);
   const ref = partRef(part, circuit);

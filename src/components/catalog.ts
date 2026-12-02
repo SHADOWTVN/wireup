@@ -1,4 +1,4 @@
-/** Everything about parts, in one place to import from (types, parts, relay, chips, registry, footprints). */
+/** Everything about parts, in one place. */
 export * from './types';
 export { catalog, getType } from './registry';
 export * from './footprints';

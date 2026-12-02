@@ -1,4 +1,4 @@
-/** The parts tray: choose a part to place, its colour, and board tools. */
+/** The parts tray. */
 import type { ChangeEvent } from 'react';
 import { catalog, type ComponentType } from '../components/catalog';
 import { t } from '../i18n';
@@ -15,7 +15,6 @@ export interface PartsTrayProps {
   onRemove(): void;
   canClear: boolean;
   onClear(): void;
-  /** What undo and redo would do, as tooltips; null when there is nothing to undo or redo. */
   undoTitle: string | null;
   redoTitle: string | null;
   onUndo(): void;
@@ -24,7 +23,6 @@ export interface PartsTrayProps {
   onZoom(zoom: number): void;
 }
 
-/** The tray's buttons, in order; each label is the dictionary entry tool.<name>. */
 const TOOLS: Tool[] = ['select', 'wire', 'resistor', 'led', 'microswitch', 'ic7408', 'ic7432', 'ic7404', 'ic7486', 'ic7402', 'ic4511', 'ic74283', 'ic74573', 'ic74574', 'ic74257', 'ic62256', 'relay'];
 
 const colourName = (c: string) => {
@@ -52,7 +50,7 @@ export function PartsTray(p: PartsTrayProps) {
     <div className="tray" role="toolbar" aria-label={t('tray.aria')}>
       <div className="tray-group">
         {TOOLS.map((tool) => {
-          // Chip buttons show a short label; their full name is the tooltip and the accessible name.
+          // Chip buttons: a short label, the full name as tooltip.
           const fullName = tool !== 'select' && catalog[tool].chip ? t(`part.${tool}`) : undefined;
           return (
           <span key={tool} className="tray-item">

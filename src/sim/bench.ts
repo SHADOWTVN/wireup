@@ -1,7 +1,4 @@
-/**
- * The bench: the circuit simulated with its chips, repeating solve -> read inputs -> drive outputs
- * until nothing changes (or reporting that it never settles). "Example value" marks typical choices.
- */
+/** One moment of the circuit with its chips and relays. */
 import { ALL_ZERO, display, IO_BOARD_ID, ioOutputLevel, ioSignalInfo, type IoBoard, type SwitchValues } from '../board/ioboard';
 import type { Circuit, NetlistOptions } from '../circuit/circuit';
 import { chipBlocks, getType, type BlockMemory, type ChipBlock, type ChipInfo, type ChipOutputs, type Level, type OutputDrive, type Part, type RelayInfo } from '../components/catalog';
@@ -9,41 +6,33 @@ import { inUse } from '../circuit/inUse';
 import { solve, type SimResult, type SimWarning } from './engine';
 import type { Netlist, ResistorElement } from './netlist';
 
-/** Example values: logic thresholds; real values depend on the chip family. */
+/** Example values. */
 export const LOGIC = {
-  /** Below this an input reads 0. */
   lowBelowV: 1.5,
-  /** Above this an input reads 1. In between: undefined. */
+  /** In between: undefined. */
   highAboveV: 3.5,
-  /** A chip works only if its + pin is this much above its ground pin. */
   poweredAboveV: 4.0,
-  /** More current than this through an output: overloaded. */
   outputOverloadA: 0.025,
 };
 
 const MAX_CYCLES = 40;
-/** After this many rounds without settling, outputs change one at a time. */
+/** Then outputs change one at a time. */
 const SEQUENTIAL_AFTER = 6;
 
 export type ChipPower = 'ok' | 'none' | 'reversed';
 
 export interface ChipState {
   power: ChipPower;
-  /** Level read on each input pin. */
   inputs: Record<string, Level>;
-  /** What each output pin drives. */
   outputs: Record<string, OutputDrive>;
-  /** Output pins turned off on purpose (a tri-state output, disabled): they drive nothing, and that is fine. */
+  /** Tri-state outputs turned off on purpose. */
   released: Record<string, true>;
 }
 
-/** What each chip's storage blocks hold (latches, flip-flops, memory words), by chip id and block. */
 export type ChipMemories = Record<string, (BlockMemory | undefined)[]>;
 
-/** Who drives an output: an I/O board signal, or a chip's output pin. */
 export type Driver = { kind: 'io'; signal: string } | { kind: 'chip'; chip: string; pin: string; partId: string };
 
-/** Bench warnings as codes plus values; the UI turns them into words. */
 export type BenchWarning =
   | { code: 'logic-unstable' }
   /** A relay coil fed from an I/O board signal (`signal`), or with too little current. */
@@ -65,7 +54,6 @@ export type BenchWarning =
 
 export type BenchWarningCode = BenchWarning['code'];
 
-/** Every warning code the simulator can give (engine and bench). */
 export const WARNING_CODES = [
   'short-circuit',
   'led-overloaded',
@@ -85,52 +73,41 @@ export const WARNING_CODES = [
   'display-blank',
 ] as const satisfies readonly (SimWarning | BenchWarning)['code'][];
 
-/** What the I/O board shows: each LED and segment is on, off, or neither ('undefined'). */
 export interface IoReading {
   powered: boolean;
   switches: SwitchValues;
   leds: Record<string, 'on' | 'off' | 'undefined'>;
   segments: Record<string, 'on' | 'off' | 'undefined'>;
-  /** The hex display's 16 inputs, by bit number ("0" least significant); empty with 2 cables. */
+  /** Empty with 2 cables. */
   hex: Record<string, 'on' | 'off' | 'undefined'>;
 }
 
 export interface BenchOptions extends Omit<NetlistOptions, 'logicOutputs' | 'extraElements' | 'relayStates'> {
-  /** The I/O board, if it is attached to this breadboard. */
   io?: IoBoard;
   ioValues?: SwitchValues;
-  /** Relay positions from the clock (sim/timing.ts); absent: every relay starts released and settles instantly. */
+  /** Absent: relays settle instantly. */
   fixedRelays?: Record<string, boolean>;
-  /** Temporary connections, e.g. a wire touched to a pin for a moment. */
   extraElements?: NetlistOptions['extraElements'];
-  /** Chip outputs from the moment before, kept unless inputs change them (so gate loops remember); absent: power-up. */
   initialLogic?: ChipOutputs;
-  /** What storage blocks held at the end of the moment before; absent for a chip: just powered up, random contents. */
+  /** Absent: random power-up contents. */
   initialMemory?: ChipMemories;
-  /** Random numbers in [0, 1) for breaking ties and power-up contents (tests pass a fixed one). */
+  /** Tests pass a fixed one. */
   random?: () => number;
 }
 
 export interface RelayState {
-  /** True while the coil holds the armature in (switches in their "active" position). */
   energized: boolean;
   coilCurrentA: number;
 }
 
 export interface BenchResult extends SimResult {
-  /** Engine warnings and bench warnings together. */
   allWarnings: (SimWarning | BenchWarning)[];
   chips: Record<string, ChipState>;
-  /** Chips with something wired to any of their pins, by id (see circuit/inUse). */
   chipsInUse: Record<string, boolean>;
-  /** False if the chips and relays never settled. */
   settled: boolean;
   relays: Record<string, RelayState>;
-  /** Null when there is no I/O board. */
   io: IoReading | null;
-  /** Every chip's outputs at the end: pass them back as initialLogic next time. */
   logic: ChipOutputs;
-  /** What every storage block holds at the end: pass it back as initialMemory next time. */
   memory: ChipMemories;
 }
 
@@ -141,16 +118,13 @@ export function levelOf(v: number | null): Level {
   return 'X';
 }
 
-/** A chip on the board, with what the simulation needs looked up once. */
 interface BenchChip {
   part: Part;
   info: ChipInfo;
   blocks: ChipBlock[];
-  /** "U1", "U2"...: its place among the chips, as on the board. */
   label: string;
 }
 
-/** A relay on the board, with its coil's pull-in and drop-out currents. */
 interface BenchRelay {
   part: Part;
   info: RelayInfo;
@@ -175,7 +149,6 @@ function benchRelays(circuit: Circuit): BenchRelay[] {
 
 const asLevel = (d: OutputDrive | undefined): Level => (d === '0' ? 0 : d === '1' ? 1 : 'X');
 
-/** The node a chip pin sits in. */
 const nodeOf = (circuit: Circuit, chip: BenchChip, pin: string) => circuit.breadboard.nodeOfHole(chip.part.pins[pin]) as string;
 
 function chipPower(circuit: Circuit, chip: BenchChip, result: SimResult): ChipPower {
@@ -188,7 +161,6 @@ function chipPower(circuit: Circuit, chip: BenchChip, result: SimResult): ChipPo
   return 'none';
 }
 
-/** One chip, read from the solved circuit: its power, the level on each input, and what each output would drive. */
 function evaluateChip(circuit: Circuit, chip: BenchChip, result: SimResult, before: Record<string, OutputDrive>, memory: (BlockMemory | undefined)[]): ChipState {
   const power = chipPower(circuit, chip, result);
   const inputs: Record<string, Level> = {};
@@ -205,21 +177,17 @@ function evaluateChip(circuit: Circuit, chip: BenchChip, result: SimResult, befo
   return { power, inputs, outputs, released };
 }
 
-/** The inputs a block reads right now (a memory chip ignores its data pins unless writing). */
+/** A memory chip ignores its data pins unless writing. */
 function listenedInputs(block: ChipBlock, st: ChipState): string[] {
   const care = block.listening?.(block.inputs.map((pin) => st.inputs[pin]));
   return care ? block.inputs.filter((_, i) => care[i]) : block.inputs;
 }
 
-/** Whether a block is waiting on a gate: an input it reads is undefined, and some chip's output drives that node. */
 function waitingOnGate(circuit: Circuit, chip: BenchChip, block: ChipBlock, st: ChipState, drivenByGate: (node: string) => boolean): boolean {
   return listenedInputs(block, st).some((pin) => st.inputs[pin] === 'X' && drivenByGate(nodeOf(circuit, chip, pin)));
 }
 
-/**
- * A powered chip's output that drives nothing only because the block is waiting on a gate (a loop, not an
- * unconnected input). Null if there is none. Outputs turned off on purpose (tri-state) are not stuck.
- */
+/** An output waiting on a loop. */
 function findStuckGate(circuit: Circuit, chips: BenchChip[], states: Record<string, ChipState>, drivenByGate: (node: string) => boolean): { chipId: string; pin: string } | null {
   for (const chip of chips) {
     const st = states[chip.part.id];
@@ -233,17 +201,13 @@ function findStuckGate(circuit: Circuit, chips: BenchChip[], states: Record<stri
   return null;
 }
 
-/** What one moment starts from: the outputs and storage carried from the moment before, or a fresh power-up. */
 interface Carried {
-  /** The outputs each chip drives now: changed as the moment settles, and handed on at the end. */
   logic: ChipOutputs;
-  /** What each chip drove at the moment before, fixed while this moment settles (for blocks that read their own outputs). */
+  /** For blocks that read their own outputs. */
   before: ChipOutputs;
-  /** Storage from the moment before, fixed while this moment settles. */
   memory: ChipMemories;
 }
 
-/** Nothing carried for a chip means it was just powered up: its storage starts random, as on a real bench. */
 function carriedInto(chips: BenchChip[], initialLogic: ChipOutputs, initialMemory: ChipMemories, random: () => number): Carried {
   const carried: Carried = { logic: {}, before: {}, memory: {} };
   for (const { part } of chips) {
@@ -256,25 +220,17 @@ function carriedInto(chips: BenchChip[], initialLogic: ChipOutputs, initialMemor
   return carried;
 }
 
-/** Where one moment ended up. */
 interface Settled {
   netlist: Netlist;
   result: SimResult;
   states: Record<string, ChipState>;
   relayStates: Record<string, boolean>;
-  /** False if it ran out of rounds before nothing changed. */
   settled: boolean;
 }
 
 const coilCurrent = (result: SimResult, relay: BenchRelay) => Math.abs((result.element(`${relay.part.id}:coil`) as { currentA: number } | undefined)?.currentA ?? 0);
 
-/**
- * Settle one moment. Each round: solve the circuit; move any relay whose coil current crossed its
- * pull-in or drop-out current (unless the clock fixes the relays); read every chip's inputs; and apply
- * the outputs that changed. It ends when a round changes nothing, or after MAX_CYCLES rounds.
- */
 function settle(circuit: Circuit, chips: BenchChip[], relays: BenchRelay[], build: (relayStates: Record<string, boolean>) => Netlist, carried: Carried, fixedRelays: Record<string, boolean> | undefined, random: () => number): Settled {
-  // Nodes that some chip output pin sits in: an input there is driven by a gate.
   const outputNodes = new Set<string>();
   for (const chip of chips) for (const block of chip.blocks) for (const pin of block.outputs) outputNodes.add(nodeOf(circuit, chip, pin));
 
@@ -292,7 +248,7 @@ function settle(circuit: Circuit, chips: BenchChip[], relays: BenchRelay[], buil
   let settled = chips.length === 0 && (relays.length === 0 || !!fixedRelays);
 
   for (let cycle = 0; cycle < MAX_CYCLES && !settled; cycle++) {
-    // "Driven by a gate": electrically connected to a gate output, through wires too.
+    // Through wires too.
     const drivenByGate = (node: string) => [...outputNodes].some((n) => n === node || result.sameGroup(n, node));
     const relaysMoved = fixedRelays ? false : moveRelays(relays, result, relayStates);
     const round = readChips(circuit, chips, result, carried, drivenByGate);
@@ -302,9 +258,7 @@ function settle(circuit: Circuit, chips: BenchChip[], relays: BenchRelay[], buil
       resolve();
       continue;
     }
-    // A loop of gates with no outside input (two inverters feeding each other, just powered up)
-    // cannot decide: each waits for the other. A real circuit falls one way or the other; break
-    // the tie at random, one gate at a time.
+    // A loop cannot decide: break the tie at random.
     const stuck = tieBreaks < 20 ? findStuckGate(circuit, chips, states, drivenByGate) : null;
     if (!stuck) {
       settled = true;
@@ -317,7 +271,7 @@ function settle(circuit: Circuit, chips: BenchChip[], relays: BenchRelay[], buil
   return { netlist, result, states, relayStates, settled };
 }
 
-/** Relays whose coil current is at or above pull-in move in, at or below drop-out move out; in between they stay. True if any moved. */
+/** Between the two currents, a relay stays put. */
 function moveRelays(relays: BenchRelay[], result: SimResult, relayStates: Record<string, boolean>): boolean {
   let moved = false;
   for (const r of relays) {
@@ -331,15 +285,7 @@ function moveRelays(relays: BenchRelay[], result: SimResult, relayStates: Record
   return moved;
 }
 
-/**
- * Every chip read from the solved circuit, and the outputs that would change.
- *
- * A WireUp settling rule, not hardware behaviour, for the rounds of one moment: when an input a block reads
- * is undefined only because the chip output joined to it has not settled yet (its chip was just placed, or
- * is still deciding), the block keeps driving its last 0 or 1 meanwhile, so a latch keeps its value while
- * the circuit settles. The condition below is broader (any undefined input joined to a chip output pin);
- * only this settling case is intended, and tested (tests/settle.test.ts).
- */
+/** WireUp settling rule: a block keeps its last output while its input settles. */
 function readChips(circuit: Circuit, chips: BenchChip[], result: SimResult, carried: Carried, drivenByGate: (node: string) => boolean) {
   const states: Record<string, ChipState> = {};
   const changes: [string, string, OutputDrive][] = [];
@@ -363,12 +309,7 @@ function readChips(circuit: Circuit, chips: BenchChip[], result: SimResult, carr
   return { states, changes };
 }
 
-/**
- * Apply changed outputs. Gates updating in lockstep can chase each other forever (two inverters in a loop,
- * both flipping at once at power-up). Real gates are never exactly equally fast, and which one wins the race
- * depends on tiny asymmetries. So after SEQUENTIAL_AFTER rounds, one output changes at a time, picked at
- * random: a symmetric loop falls either way, and always settles. True if anything changed.
- */
+/** Then one change at a time, picked at random, so lockstep loops settle. */
 function applyChanges(changes: [string, string, OutputDrive][], logic: ChipOutputs, cycle: number, random: () => number): boolean {
   const pick = changes.length > 1 ? Math.min(changes.length - 1, Math.floor(random() * changes.length)) : 0;
   const applied = cycle < SEQUENTIAL_AFTER ? changes : changes.slice(pick, pick + 1);
@@ -376,7 +317,7 @@ function applyChanges(changes: [string, string, OutputDrive][], logic: ChipOutpu
   return applied.length > 0;
 }
 
-/** What every storage block keeps for the next moment. A chip without power forgets. */
+/** A chip without power forgets. */
 function memoryAfter(chips: BenchChip[], states: Record<string, ChipState>, before: ChipMemories): ChipMemories {
   const memory: ChipMemories = {};
   for (const { part, blocks } of chips) {
@@ -391,13 +332,12 @@ function memoryAfter(chips: BenchChip[], states: Record<string, ChipState>, befo
   return memory;
 }
 
-/** Each relay's position and coil current, and a warning when its coil gets too little current to decide. */
 function relayReport(circuit: Circuit, relays: BenchRelay[], s: Settled, io: IoBoard | undefined, warnings: BenchWarning[]): Record<string, RelayState> {
   const out: Record<string, RelayState> = {};
   for (const r of relays) {
     const i = coilCurrent(s.result, r);
     out[r.part.id] = { energized: s.relayStates[r.part.id], coilCurrentA: i };
-    // A coil wired to an I/O board switch signal: too weak, whatever its value.
+    // I/O board signals are too weak for a coil.
     const coilNodes = [r.part.pins.coilE, r.part.pins.coilF].map((h) => circuit.breadboard.nodeOfHole(h) as string);
     const ioFeed = io?.signals.find((sg) => sg.kind === 'out' && coilNodes.some((n) => n === sg.node || s.result.sameGroup(n, sg.node)));
     const mA = Math.round(i * 1000);
@@ -411,21 +351,20 @@ function relayReport(circuit: Circuit, relays: BenchRelay[], s: Settled, io: IoB
   return out;
 }
 
-/** Chips with something wired to them: reversed or missing power, or an undefined input that a used block reads. */
 function chipWarnings(chips: BenchChip[], states: Record<string, ChipState>, used: ReturnType<typeof inUse>, warnings: BenchWarning[]) {
   for (const { part, info, blocks, label: chip } of chips) {
     const st = states[part.id];
     const number = info.number;
-    if (!used.part(part)) continue; // nothing wired to it yet
+    if (!used.part(part)) continue;
     if (st.power === 'reversed') {
       warnings.push({ code: 'chip-power-reversed', partId: part.id, chip, number, vcc: info.power.vcc, gnd: info.power.gnd });
     } else if (st.power !== 'ok') {
       warnings.push({ code: 'chip-no-power', partId: part.id, chip, number, vcc: info.power.vcc, gnd: info.power.gnd });
     } else {
-      // A pin shared by several blocks (a latch chip's load or enable) is reported once.
+      // A pin shared by several blocks is reported once.
       const reported = new Set<string>();
       for (const block of blocks) {
-        if (!block.outputs.some((pin) => used.pin(part, pin))) continue; // unused gate or block
+        if (!block.outputs.some((pin) => used.pin(part, pin))) continue;
         for (const pin of listenedInputs(block, st)) {
           if (st.inputs[pin] === 'X' && !reported.has(pin)) {
             reported.add(pin);
@@ -437,7 +376,6 @@ function chipWarnings(chips: BenchChip[], states: Record<string, ChipState>, use
   }
 }
 
-/** Outputs carrying too much current: a chip's or the I/O board's. */
 function overloadWarnings(chips: BenchChip[], s: Settled, warnings: BenchWarning[]) {
   const labelOf = new Map(chips.map((c) => [c.part.id, c.label]));
   const drivers = s.netlist.elements.filter((e): e is ResistorElement & { driver: NonNullable<ResistorElement['driver']> } => e.kind === 'resistor' && !!e.driver);
@@ -450,11 +388,7 @@ function overloadWarnings(chips: BenchChip[], s: Settled, warnings: BenchWarning
   }
 }
 
-/**
- * Two outputs on one net, both driving: at different levels they fight; at the same level they only agree
- * for now. One warning per pair; the warnings list (src/explain/warnings.ts) counts the nets between the same
- * two parts together. Pairs of I/O board switches, and outputs that are not driving, are the structural checks' job.
- */
+/** Two driving outputs on one net. */
 function contentionWarnings(circuit: Circuit, chips: BenchChip[], s: Settled, used: ReturnType<typeof inUse>, io: IoBoard | undefined, ioValues: SwitchValues, warnings: BenchWarning[]) {
   const outs: { node: string; driver: Driver; owner: string; level: OutputDrive | null }[] = [];
   for (const sg of io?.signals ?? []) {
@@ -483,7 +417,6 @@ function contentionWarnings(circuit: Circuit, chips: BenchChip[], s: Settled, us
   }
 }
 
-/** Facts about control pins: outputs turned off, the 4511's lamp test and blanking. */
 function controlPinFacts(chips: BenchChip[], states: Record<string, ChipState>, used: ReturnType<typeof inUse>, warnings: BenchWarning[]) {
   for (const { part, info, blocks, label: chip } of chips) {
     const st = states[part.id];
@@ -503,13 +436,12 @@ function controlPinFacts(chips: BenchChip[], states: Record<string, ChipState>, 
   }
 }
 
-/** What the I/O board's LEDs, segments and hex display show, and a warning for each input between the thresholds. */
 function readIoBoard(io: IoBoard, ioValues: SwitchValues, result: SimResult, warnings: BenchWarning[]): IoReading {
   const powered = result.supply.status === 'on';
   const reading: IoReading = { powered, switches: { ...ioValues }, leds: {}, segments: {}, hex: {} };
   for (const s of io.signals) {
     if (s.kind !== 'in') continue;
-    // Without power everything is dark; an input with nothing on it reads 0 (its pull-down).
+    // Unconnected inputs read 0.
     const level = powered ? levelOf(result.voltageOf(s.node)) : 0;
     const state = level === 1 ? 'on' : level === 0 ? 'off' : 'undefined';
     const info = ioSignalInfo(s.name);
@@ -523,11 +455,7 @@ function readIoBoard(io: IoBoard, ioValues: SwitchValues, result: SimResult, war
   return reading;
 }
 
-/**
- * One moment of the bench: carry in what the chips held, settle the circuit, keep what the chips now hold,
- * then report. Warnings come in a fixed order: never settling, relays, then (with the power on) chips,
- * overloaded outputs, outputs on one net and control pins, and last the I/O board's inputs.
- */
+/** One moment; warnings come in a fixed order. */
 export function simulateBench(circuit: Circuit, benchOptions: BenchOptions): BenchResult {
   const { io, ioValues = ALL_ZERO, fixedRelays, extraElements = [], initialLogic = {}, initialMemory = {}, random = Math.random, ...netOptions } = benchOptions;
   const options: Omit<NetlistOptions, 'logicOutputs' | 'relayStates'> = { ...netOptions, extraElements: [...(io ? io.elements(ioValues) : []), ...extraElements] };

@@ -1,23 +1,15 @@
-/**
- * Tri-state chips: 74HC573 latches, 74HC574 flip-flops, 74HC257 multiplexers. Sources (Texas Instruments),
- * checked pin by pin: SN74HC573A SCLS147G (April 2022), SN74HC574 SCLS148H (May 2022), SN74HC257
- * SCLS224C (March 2022), pin tables and function tables. Each latch or flip-flop is its own block.
- */
+/** Tri-state chips: 74HC573, 74HC574, 74HC257. */
 import type { BlockMemory, BlockOutput, ChipBlock, ChipInfo, ComponentDef, Level, PinRole } from '../types';
 import { chipElements, chipPinRoles, EXAMPLE_OUTPUT_OHMS } from './common';
 
 const coin = (random: () => number): Level => (random() < 0.5 ? 0 : 1);
 
-/** An output enable, active low: 1 turns the output off ('Z'); undefined leaves it undecided. */
+/** Active low. */
 const enabled = (oe: Level, value: Level): BlockOutput => (oe === 1 ? 'Z' : oe === 0 ? value : 'X');
 
 const twentyPins = Array.from({ length: 20 }, (_, i) => String(i + 1));
 
-/**
- * The SN74HC573A and SN74HC574 share one pinout (both datasheets): pin 1 OE′,
- * 1D-8D on pins 2-9, pin 10 GND, pin 11 LE (573) or CLK (574), 8Q-1Q on
- * pins 12-19 (1Q on pin 19), pin 20 VCC.
- */
+/** Pin 11 is LE on the 573, CLK on the 574. */
 const D_PINS = ['2', '3', '4', '5', '6', '7', '8', '9']; // 1D ... 8D
 const Q_PINS = ['19', '18', '17', '16', '15', '14', '13', '12']; // 1Q ... 8Q
 
@@ -35,12 +27,7 @@ function registerPinRoles(load: PinRole): Record<string, PinRole> {
   return roles;
 }
 
-/**
- * One latch of the 74HC573. While LE = 1 the output follows D (the latch is
- * "transparent"); when LE goes to 0 it keeps the last value of D. OE′ = 1
- * turns the output off (high impedance); the latch still works and keeps its
- * value inside. Wakes up holding a random value.
- */
+/** One 74HC573 latch, transparent while LE = 1. */
 function latchBlock(d: string, q: string): ChipBlock {
   const stored = ([, le, dv]: Level[], m: BlockMemory): Level => {
     const held = m.q as Level;
@@ -58,20 +45,11 @@ function latchBlock(d: string, q: string): ChipBlock {
   };
 }
 
-/**
- * One flip-flop of the 74HC574: it takes the value D had just before the
- * clock (pin 11) rises from 0 to 1, and keeps it until the next rising edge.
- * Nothing happens when the clock falls. OE′ = 1 turns the output off; the
- * flip-flop still works.
- *
- * "Just before" is the moment before: D as it was when the last moment ended,
- * so D = f(Q) is safe: the new Q cannot reach back into the same edge. Wakes
- * up holding a random value.
- */
+/** One 74HC574 flip-flop, reading D from the moment before. */
 function flipFlopBlock(d: string, q: string): ChipBlock {
   const next = ([, clk]: Level[], m: BlockMemory): Level => {
     const held = m.q as Level;
-    // The clock the moment before: null just after power-up, when no edge can have happened yet.
+    // Null just after power-up.
     const before = m.clk as Level | null;
     if (before === 0 && clk === 1) return m.d as Level; // the rising edge
     if ((before === 0 && clk === 'X') || (before === 'X' && clk === 1)) return m.d === held ? held : 'X'; // an edge, maybe
@@ -129,13 +107,7 @@ const IC74574: ChipInfo = {
   blocks: D_PINS.map((d, k) => flipFlopBlock(d, Q_PINS[k])),
 };
 
-/**
- * 74HC257: four 2-to-1 multiplexers sharing one select input A̅/B and one
- * output enable G′ (active low). From the function table: G′ = 1 turns every
- * output off; select = 0 passes the A inputs, select = 1 the B inputs.
- * Pins (SCLS224C, section 4): A̅/B 1; 1A 2, 1B 3, 1Y 4; 2A 5, 2B 6, 2Y 7;
- * GND 8; 3Y 9, 3B 10, 3A 11; 4Y 12, 4B 13, 4A 14; G′ 15; VCC 16.
- */
+/** 74HC257: four 2-to-1 multiplexers. */
 const MUXES: { a: string; b: string; y: string }[] = [
   { a: '2', b: '3', y: '4' },
   { a: '5', b: '6', y: '7' },

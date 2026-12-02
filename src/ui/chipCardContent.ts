@@ -1,4 +1,4 @@
-/** The chip card's content in the current language; no React, so it can be tested. It never says what to build. */
+/** The chip card's content. */
 import type { Circuit } from '../circuit/circuit';
 import { getType, pinKind, type ChipInfo, type Part, type PinKind } from '../components/catalog';
 import { dateText, partLabel, t, words, type ChipType } from '../i18n';
@@ -11,31 +11,26 @@ export interface CardPin {
   name: string;
   kind: PinKind;
   kindText: string;
-  /** 'bottom' for pins 1..n/2 (left to right), 'top' for the rest (right to left), as seen from above with the notch on the left. */
+  /** Seen from above, notch on the left. */
   side: 'bottom' | 'top';
-  /** 0 to n/2 - 1: the position along its side, from the left. */
   slot: number;
-  /** '0', '1' or the word for undefined; null while the power is off. */
+  /** Null while the power is off. */
   level: string | null;
-  /** The same level in one character, for the drawing: '0', '1' or '?' (undefined). */
   levelMark: '0' | '1' | '?' | null;
 }
 
 export interface CardTable {
   caption: string;
   scopeText: string;
-  /** Column headers: an optional mode column, then the inputs, then the outputs. */
   modeHeader: string | null;
   inputs: string[];
   outputs: string[];
   rows: { mode: string | null; cells: string[] }[];
-  /** What the symbols used in this table mean. */
   key: string[];
 }
 
 export interface ChipCard {
   partId: string;
-  /** The part number printed on the drawing (74HC08...). */
   number: string;
   title: string;
   does: string;
@@ -49,13 +44,11 @@ export interface ChipCard {
   source: string;
 }
 
-/** True if parts of this type have an info card: chips and relays. */
 export const typeHasCard = (type: string): boolean => {
   const def = getType(type as ChipType);
   return !!(def.chip || def.relay);
 };
 
-/** True if this part has an info card (a chip card or a relay card). */
 export const hasCard = (part: Part | null | undefined): part is Part => !!part && typeHasCard(part.type);
 
 const Z_SYMBOLS = ['Z', 'Hi-Z', 'High-Z'];
@@ -86,7 +79,6 @@ function tableOf(info: ChipInfo): CardTable | null {
   };
 }
 
-/** Everything the card shows for one chip on the board. */
 export function chipCard(part: Part, circuit: Circuit, result: BenchResult): ChipCard {
   const def = getType(part.type);
   const info = def.chip as ChipInfo;
@@ -133,27 +125,18 @@ export function chipCard(part: Part, circuit: Circuit, result: BenchResult): Chi
   };
 }
 
-/**
- * What a double-click on the board does. A wire corner keeps its meaning
- * (remove the corner); a chip or a relay opens its card, unless a part is being placed.
- */
+/** Unless a part is being placed. */
 export function doubleClickAction(o: { onCorner: boolean; partType: string | null; placing: boolean }): 'remove-corner' | 'open-card' | null {
   if (o.onCorner) return 'remove-corner';
   if (o.placing || !o.partType) return null;
   return typeHasCard(o.partType) ? 'open-card' : null;
 }
 
-/**
- * What a key press means for the card. While the card is open, Escape closes
- * it and other keys are kept from the board (so Delete cannot remove the part
- * behind it). Enter opens the card of the selected chip or relay, unless the key is
- * meant for a text field or another button.
- */
+/** While the card is open, other keys are kept from the board. */
 export function cardKeyAction(o: {
   key: string;
   cardOpen: boolean;
   selectedIsChip: boolean;
-  /** The focused element: 'text' for inputs and selects, 'button' for buttons, 'part-row' for a parts-list row, 'other' otherwise. */
   focus: 'text' | 'button' | 'part-row' | 'other';
 }): 'close' | 'swallow' | 'open' | null {
   if (o.cardOpen) return o.key === 'Escape' ? 'close' : o.key === 'Tab' ? null : 'swallow';

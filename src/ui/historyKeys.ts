@@ -1,8 +1,8 @@
-/** The undo and redo shortcuts: Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo (Cmd on a Mac). Never while typing in a field. */
+/** The undo and redo shortcuts. */
 
 export interface KeyInfo {
   key: string;
-  /** The physical key ("KeyZ"), so the shortcut also works with a Greek keyboard layout. */
+  /** So the shortcuts also work with a Greek layout. */
   code?: string;
   ctrlKey: boolean;
   metaKey: boolean;
@@ -11,7 +11,6 @@ export interface KeyInfo {
   target?: { tagName?: string; isContentEditable?: boolean } | null;
 }
 
-/** Whether the key went to a place where text is typed. */
 export const inTextField = (target: KeyInfo['target']): boolean => {
   const tag = target?.tagName?.toLowerCase() ?? '';
   return tag === 'input' || tag === 'textarea' || tag === 'select' || !!target?.isContentEditable;

@@ -1,4 +1,4 @@
-/** The save format (JSON with a format name and version), and its checks; loading is all-or-nothing. */
+/** The save format and its checks. */
 import { createBreadboard, type Breadboard } from '../board/breadboard';
 import { attachIoBoard, DEFAULT_SETUP, IO_SETUPS, type IoSetup } from '../board/ioboard';
 import { createCircuit, type Circuit, type PartSpec } from '../circuit/circuit';
@@ -11,14 +11,13 @@ export interface SavedCircuit {
   format: typeof SAVE_FORMAT;
   version: number;
   name: string;
-  /** When it was saved, as an ISO date-time. */
+  /** ISO date-time. */
   savedAt: string;
   parts: PartSpec[];
-  /** How the I/O board is cabled; saves without it are 2 cables. */
+  /** Saves without it are 2 cables. */
   setup?: IoSetup;
 }
 
-/** What went wrong with saving or loading, as data; the UI turns it into words. */
 export type StorageProblem =
   | { code: 'not-ours'; what: 'circuit' | 'file'; format?: string }
   | { code: 'no-version' }
@@ -45,7 +44,7 @@ export type StorageProblem =
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: StorageProblem };
 
-/** A save of the current board and setup. Runtime state (pressed switches) is never saved. */
+/** Runtime state is never saved. */
 export function makeSave(circuit: Circuit, name: string, now: Date = new Date(), setup: IoSetup = DEFAULT_SETUP): SavedCircuit {
   return { format: SAVE_FORMAT, version: SAVE_VERSION, name, savedAt: now.toISOString(), setup, parts: circuit.serialize() };
 }
@@ -54,12 +53,11 @@ const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
 const isPropValue = (v: unknown) =>
   typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
 
-/** Something that is not a WireUp save (`format` names its format, when it has one). */
 export function notOurs(what: 'circuit' | 'file', format: unknown): StorageProblem {
   return typeof format === 'string' ? { code: 'not-ours', what, format } : { code: 'not-ours', what };
 }
 
-/** Check anything read from storage or a file. Never throws. */
+/** Never throws. */
 export function parseSave(raw: unknown, board: Breadboard): Parsed<SavedCircuit> {
   if (!isObject(raw)) return { ok: false, error: notOurs('circuit', undefined) };
   if (raw.format !== SAVE_FORMAT) return { ok: false, error: notOurs('circuit', raw.format) };
@@ -95,8 +93,7 @@ export function parseSave(raw: unknown, board: Breadboard): Parsed<SavedCircuit>
     parts.push(spec);
   }
 
-  // Try it on a scratch board with the I/O board attached in the save's setup, as in the app:
-  // every part must fit, without touching the real board.
+  // Tried on a scratch board in the save's setup.
   const scratchBoard = createBreadboard(board.config);
   attachIoBoard(scratchBoard, setup as IoSetup);
   const scratch = createCircuit(scratchBoard);
@@ -120,7 +117,7 @@ export function parseSave(raw: unknown, board: Breadboard): Parsed<SavedCircuit>
   };
 }
 
-/** Replace the board's parts with a checked save (the caller sets up the I/O board). All or nothing. */
+/** All or nothing. */
 export function applySave(save: SavedCircuit, circuit: Circuit): Parsed<null> {
   const checked = parseSave(save, circuit.breadboard);
   if (!checked.ok) return checked;

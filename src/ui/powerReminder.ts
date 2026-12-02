@@ -1,11 +1,6 @@
-/**
- * The real-bench reminder on the status line: shown with the first change (undo and redo count)
- * after each power-on, not with every change. Switching the power off and on again shows it once more.
- */
+/** The real-bench reminder, once per power-on. */
 export interface PowerReminder {
-  /** The power switch's position; a new power-on makes the reminder due again. */
   power(on: boolean): void;
-  /** Whether this change gets the reminder; true at most once per power-on. */
   due(): boolean;
 }
 

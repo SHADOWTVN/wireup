@@ -1,14 +1,13 @@
-/** Saving in the browser's local storage (passed in): named saves, the autosave, export and import; never throws. */
+/** Saves in the browser's storage. */
 import type { Breadboard } from '../board/breadboard';
 import { notOurs, parseSave, type Parsed, type SavedCircuit, type StorageProblem } from './format';
 
-/** The part of the browser's Storage that we use. */
 export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export const SAVES_KEY = 'wireup.saves.v1';
 export const AUTOSAVE_KEY = 'wireup.autosave.v1';
 export const UNRESTORABLE_KEY = 'wireup.autosave.unrestorable';
-/** Written and read once at start-up, to see whether storage is allowed. */
+/** Tests whether storage is allowed. */
 export const PROBE_KEY = 'wireup.check';
 export const EXPORT_FORMAT = 'wireup-saves';
 const MAX_NAME_LENGTH = 60;
@@ -19,12 +18,7 @@ export interface SaveSummary {
   partCount: number;
 }
 
-/**
- * Saves, by name. A name can be anything a person types, "constructor" and "__proto__" included, so in
- * memory they are a Map, never a plain object (where those names would clash with what every object
- * inherits). They are stored as one JSON object keyed by name: Object.entries and Object.fromEntries
- * cross between the two, and both treat every name, "__proto__" too, as an ordinary key.
- */
+/** A Map, since a save name can be "__proto__". */
 type SaveMap = Map<string, unknown>;
 
 const refused = (e: unknown): StorageProblem => ({ code: 'write-refused', detail: String((e as Error)?.message ?? e) });
@@ -55,7 +49,7 @@ function writeRaw(store: KeyValueStore, all: SaveMap): Parsed<null> {
   }
 }
 
-/** Saved circuits, newest first. Damaged entries are listed as damaged, not hidden. */
+/** Newest first, damaged ones included. */
 export function listSaves(store: KeyValueStore): { saves: SaveSummary[]; damaged: string[]; error?: StorageProblem } {
   const all = readRaw(store);
   if (!all.ok) return { saves: [], damaged: [], error: all.error };
@@ -77,7 +71,6 @@ export function checkName(name: string): StorageProblem | null {
   return null;
 }
 
-/** Store a named save. If the name is taken and overwrite is false, nothing changes. */
 export function saveNamed(store: KeyValueStore, save: SavedCircuit, overwrite = false): Parsed<null> & { exists?: boolean } {
   const bad = checkName(save.name);
   if (bad) return { ok: false, error: bad };
@@ -89,7 +82,6 @@ export function saveNamed(store: KeyValueStore, save: SavedCircuit, overwrite = 
   return writeRaw(store, all.value);
 }
 
-/** A named save, checked and ready to apply. */
 export function loadNamed(store: KeyValueStore, name: string, board: Breadboard): Parsed<SavedCircuit> {
   const all = readRaw(store);
   if (!all.ok) return all;
@@ -113,7 +105,6 @@ export function writeAutosave(store: KeyValueStore, save: SavedCircuit): Parsed<
   }
 }
 
-/** The autosaved board, checked; null if there is none. */
 export function readAutosave(store: KeyValueStore, board: Breadboard): Parsed<SavedCircuit> | null {
   let text: string | null;
   try {
@@ -129,25 +120,23 @@ export function readAutosave(store: KeyValueStore, board: Breadboard): Parsed<Sa
   }
 }
 
-/** All named saves as one file's text (JSON). */
 export function exportAll(store: KeyValueStore, now: Date = new Date()): Parsed<string> {
   const all = readRaw(store);
   if (!all.ok) return all;
   return { ok: true, value: JSON.stringify({ format: EXPORT_FORMAT, version: 1, exportedAt: now.toISOString(), saves: [...all.value.values()] }, null, 2) };
 }
 
-/** The file name for an export made on a given day: wireup-saved-circuits-YYYY-MM-DD.json. */
 export const exportFileName = (now: Date = new Date()) => `wireup-saved-circuits-${now.toISOString().slice(0, 10)}.json`;
 
 export interface ImportReport {
   imported: string[];
-  /** Saves stored under a new name because the old one was taken: [original, new]. */
+  /** [original, new] */
   renamed: [string, string][];
   skipped: { name: string; error: StorageProblem }[];
   error?: StorageProblem;
 }
 
-/** Add the saves from an exported file. Existing saves are never overwritten. */
+/** Existing saves are never overwritten. */
 export function importAll(store: KeyValueStore, text: string, board: Breadboard): ImportReport {
   const report: ImportReport = { imported: [], renamed: [], skipped: [] };
   let data: unknown;
@@ -185,10 +174,7 @@ export function importAll(store: KeyValueStore, text: string, board: Breadboard)
   return report;
 }
 
-/**
- * If the autosaved board cannot be restored, move its data aside so the next
- * autosave does not overwrite it. Nothing is deleted.
- */
+/** Moved aside, never deleted. */
 export function keepUnrestorableAutosave(store: KeyValueStore): Parsed<null> {
   try {
     const text = store.getItem(AUTOSAVE_KEY);

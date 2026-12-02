@@ -1,13 +1,4 @@
-/**
- * The 74283 4-bit binary adder: four full adders with a carry chain.
- *
- * Source: Texas Instruments CD74HC283 datasheet, SCHS176E (revised July
- * 2022), section 4 "Pin Configuration and Functions" (16-pin package drawing,
- * top view), checked pin by pin: pin 16 VCC, pin 8 GND; A0 5, A1 3, A2 14,
- * A3 12; B0 6, B1 2, B2 15, B3 11; carry in CIN 7; sums S0 4, S1 1, S2 13,
- * S3 10; carry out COUT 9 (bit 0 = least significant). The datasheet has no
- * short function table, so the card shows none.
- */
+/** 74HC283 4-bit adder. */
 import type { ChipInfo, ComponentDef, Level } from '../types';
 import { chipElements, chipPinRoles, EXAMPLE_OUTPUT_OHMS } from './common';
 

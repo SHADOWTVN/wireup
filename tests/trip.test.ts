@@ -1,7 +1,7 @@
 /**
- * After the supply trips (overcurrent or short), no per-part current warnings: no current flows, so
- * "LED overloaded" or "output overloaded" would describe currents that are not there. Without a trip
- * they are still reported. Real circuits, not text samples.
+ * Suppress per-part current warnings after an overcurrent or short trips the supply:
+ * no current is flowing. Keep them when the supply is on. These checks use actual
+ * circuit behaviour, not text samples.
  */
 import { describe, expect, it } from 'vitest';
 import type { Circuit } from '../src/circuit/circuit';

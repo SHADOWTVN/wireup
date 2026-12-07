@@ -1,0 +1,272 @@
+{
+ "_note": "Our own test data. Memories not listed here are 00. ExtBus is held at 5A. All unlisted control inputs are 0 (pull-downs). The accSign/accZero encoding is an assumption.",
+ "imem_hex_12bit": {
+  "00": "000",
+  "01": "001",
+  "02": "002",
+  "03": "003",
+  "04": "FA5",
+  "05": "003",
+  "06": "007",
+  "07": "000"
+ },
+ "dmem_hex": {
+  "00": "3C",
+  "01": "0F",
+  "02": "80",
+  "03": "FF"
+ },
+ "extBus": "5A",
+ "steps": [
+  {
+   "controls_on": {
+    "dmRd": 1,
+    "aluMd": "100",
+    "accLd": 1,
+    "pcLd": 1
+   },
+   "before_edge": {
+    "pc": "00",
+    "instr": "000",
+    "opcode": "0000",
+    "iaddr": "00",
+    "ADDR": "00",
+    "BUS": "3C",
+    "alu": "3C",
+    "nxtPC": "01"
+   },
+   "after_edge": {
+    "PC": "01",
+    "ACC": "3C",
+    "cycle": 1,
+    "accSign": 0,
+    "accZero": 0,
+    "DM": {
+     "00": "3C",
+     "01": "0F",
+     "02": "80",
+     "03": "FF"
+    }
+   }
+  },
+  {
+   "controls_on": {
+    "dmRd": 1,
+    "aluMd": "000",
+    "accLd": 1,
+    "pcLd": 1
+   },
+   "before_edge": {
+    "pc": "01",
+    "instr": "001",
+    "opcode": "0000",
+    "iaddr": "01",
+    "ADDR": "01",
+    "BUS": "0F",
+    "alu": "4B",
+    "nxtPC": "02"
+   },
+   "after_edge": {
+    "PC": "02",
+    "ACC": "4B",
+    "cycle": 2,
+    "accSign": 0,
+    "accZero": 0,
+    "DM": {
+     "00": "3C",
+     "01": "0F",
+     "02": "80",
+     "03": "FF"
+    }
+   }
+  },
+  {
+   "controls_on": {
+    "dmRd": 1,
+    "aluMd": "001",
+    "accLd": 1,
+    "pcLd": 1
+   },
+   "before_edge": {
+    "pc": "02",
+    "instr": "002",
+    "opcode": "0000",
+    "iaddr": "02",
+    "ADDR": "02",
+    "BUS": "80",
+    "alu": "CB",
+    "nxtPC": "03"
+   },
+   "after_edge": {
+    "PC": "03",
+    "ACC": "CB",
+    "cycle": 3,
+    "accSign": 1,
+    "accZero": 0,
+    "DM": {
+     "00": "3C",
+     "01": "0F",
+     "02": "80",
+     "03": "FF"
+    }
+   }
+  },
+  {
+   "controls_on": {
+    "dmRd": 1,
+    "aluMd": "010",
+    "accLd": 1,
+    "pcLd": 1
+   },
+   "before_edge": {
+    "pc": "03",
+    "instr": "003",
+    "opcode": "0000",
+    "iaddr": "03",
+    "ADDR": "03",
+    "BUS": "FF",
+    "alu": "CB",
+    "nxtPC": "04"
+   },
+   "after_edge": {
+    "PC": "04",
+    "ACC": "CB",
+    "cycle": 4,
+    "accSign": 1,
+    "accZero": 0,
+    "DM": {
+     "00": "3C",
+     "01": "0F",
+     "02": "80",
+     "03": "FF"
+    }
+   }
+  },
+  {
+   "controls_on": {
+    "im2bus": 1,
+    "aluMd": "100",
+    "accLd": 1,
+    "pcLd": 1
+   },
+   "before_edge": {
+    "pc": "04",
+    "instr": "FA5",
+    "opcode": "1111",
+    "iaddr": "A5",
+    "ADDR": "A5",
+    "BUS": "A5",
+    "alu": "A5",
+    "nxtPC": "05"
+   },
+   "after_edge": {
+    "PC": "05",
+    "ACC": "A5",
+    "cycle": 5,
+    "accSign": 1,
+    "accZero": 0,
+    "DM": {
+     "00": "3C",
+     "01": "0F",
+     "02": "80",
+     "03": "FF"
+    }
+   }
+  },
+  {
+   "controls_on": {
+    "dmRd": 1,
+    "aluMd": "011",
+    "accLd": 1,
+    "pcLd": 1
+   },
+   "before_edge": {
+    "pc": "05",
+    "instr": "003",
+    "opcode": "0000",
+    "iaddr": "03",
+    "ADDR": "03",
+    "BUS": "FF",
+    "alu": "00",
+    "nxtPC": "06"
+   },
+   "after_edge": {
+    "PC": "06",
+    "ACC": "00",
+    "cycle": 6,
+    "accSign": 0,
+    "accZero": 1,
+    "DM": {
+     "00": "3C",
+     "01": "0F",
+     "02": "80",
+     "03": "FF"
+    }
+   }
+  },
+  {
+   "controls_on": {
+    "ext2bus": 1,
+    "dmWr": 1,
+    "pcLd": 1
+   },
+   "before_edge": {
+    "pc": "06",
+    "instr": "007",
+    "opcode": "0000",
+    "iaddr": "07",
+    "ADDR": "07",
+    "BUS": "5A",
+    "alu": "5A",
+    "nxtPC": "07"
+   },
+   "after_edge": {
+    "PC": "07",
+    "ACC": "00",
+    "cycle": 7,
+    "accSign": 0,
+    "accZero": 1,
+    "DM": {
+     "00": "3C",
+     "01": "0F",
+     "02": "80",
+     "03": "FF",
+     "07": "5A"
+    }
+   }
+  },
+  {
+   "controls_on": {
+    "im2bus": 1,
+    "pcMd": 1,
+    "pcLd": 1
+   },
+   "before_edge": {
+    "pc": "07",
+    "instr": "000",
+    "opcode": "0000",
+    "iaddr": "00",
+    "ADDR": "00",
+    "BUS": "00",
+    "alu": "00",
+    "nxtPC": "00"
+   },
+   "after_edge": {
+    "PC": "00",
+    "ACC": "00",
+    "cycle": 8,
+    "accSign": 0,
+    "accZero": 1,
+    "DM": {
+     "00": "3C",
+     "01": "0F",
+     "02": "80",
+     "03": "FF",
+     "07": "5A"
+    }
+   }
+  }
+ ],
+ "bus_conflict_case": "With dmRd=1 and acc2bus=1 at the same time, the BUS is undefined: the conflict flag is on and the BUS display shows changing pseudo-random values.",
+ "no_driver_case": "With no driver on, the BUS is undefined the same way."
+}

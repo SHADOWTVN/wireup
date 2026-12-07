@@ -1,8 +1,4 @@
-/**
- * Save names that are also names of object properties ("constructor", "toString", "hasOwnProperty",
- * "__proto__") must behave exactly like any other name: save, list, load, overwrite, delete, export and
- * import, without touching anything else in storage.
- */
+
 import { describe, expect, it } from 'vitest';
 import type { Circuit } from '../src/circuit/circuit';
 import { makeSave } from '../src/storage/format';

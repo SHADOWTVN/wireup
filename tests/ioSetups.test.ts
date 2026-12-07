@@ -61,8 +61,8 @@ describe('the connector table', () => {
   it('with 3 cables, Q, E and the 7-segment display are not connected; with 2, the keypad and hex display are not', () => {
     expect(connectedSwitches('three-cables')).toEqual(['M', 'N', 'A', 'B', 'C', 'D']);
     expect(connectedSwitches('two-cables')).toHaveLength(8);
-    expect(setupConnects('three-cables')).toEqual({ segments: false, keypad: true, hexDisplay: true });
-    expect(setupConnects('two-cables')).toEqual({ segments: true, keypad: false, hexDisplay: false });
+    expect(setupConnects('three-cables')).toEqual({ segments: false, keypad: true, hexDisplay: true, hexCircuit: true, computerBoard: false });
+    expect(setupConnects('two-cables')).toEqual({ segments: true, keypad: false, hexDisplay: false, hexCircuit: false, computerBoard: false });
     const names = ioBench('three-cables').io.signals.map((s) => s.name);
     for (const gone of ['Q', "Q'", 'E', "E'", 'a', 'DP']) expect(names).not.toContain(gone);
   });
@@ -78,8 +78,9 @@ describe('the connector table', () => {
 
 describe('the setups’ names and hover texts', () => {
   it('count what each setup brings from the connector table', () => {
-    expect(setupContents('two-cables')).toEqual({ cables: 2, switches: 8, leds: 8, segmentDisplay: true, keypad: false, hexDisplay: false });
-    expect(setupContents('three-cables')).toEqual({ cables: 3, switches: 6, leds: 8, segmentDisplay: false, keypad: true, hexDisplay: true });
+    expect(setupContents('two-cables')).toEqual({ computerBoard: false, cables: 2, switches: 8, leds: 8, segmentDisplay: true, keypad: false, hexDisplay: false });
+    expect(setupContents('three-cables')).toEqual({ computerBoard: false, cables: 3, switches: 6, leds: 8, segmentDisplay: false, keypad: true, hexDisplay: true });
+    expect(setupContents('computer-board')).toEqual({ computerBoard: true, cables: 3, switches: 6, leds: 8, segmentDisplay: false, keypad: true, hexDisplay: false });
   });
 
   it('are named by what they are for, with the cable count and contents on hover, in both languages', () => {

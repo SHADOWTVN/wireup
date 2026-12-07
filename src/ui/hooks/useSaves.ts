@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Breadboard } from '../../board/breadboard';
 import type { IoSetup } from '../../board/ioboard';
 import type { Circuit } from '../../circuit/circuit';
-import { makeSave, type SavedCircuit } from '../../storage/format';
+import { makeSave, type Memories, type SavedCircuit } from '../../storage/format';
 import { msg, storageMsg, t, type Msg, type Text } from '../../i18n';
 import { deleteNamed, exportAll, exportFileName, importAll, listSaves, loadNamed, saveNamed, writeAutosave, type KeyValueStore, type SaveSummary } from '../../storage/store';
 
@@ -25,11 +25,12 @@ export interface SavesOptions {
   circuit: Circuit;
   version: number;
   setup: IoSetup;
+  memories: Memories;
   say(text: Text, warn?: boolean): void;
   onLoad(save: SavedCircuit, name: string): void;
 }
 
-export function useSaves({ store, board, circuit, version, setup, say, onLoad }: SavesOptions): Saves {
+export function useSaves({ store, board, circuit, version, setup, memories, say, onLoad }: SavesOptions): Saves {
   const [listVersion, setListVersion] = useState(0);
   const [autosaveProblem, setAutosaveProblem] = useState<Msg | null>(null);
   const reread = () => setListVersion((v) => v + 1);
@@ -37,9 +38,9 @@ export function useSaves({ store, board, circuit, version, setup, say, onLoad }:
   // Autosave after every change.
   useEffect(() => {
     if (!store) return;
-    const r = writeAutosave(store, makeSave(circuit, 'Autosave', new Date(), setup));
+    const r = writeAutosave(store, makeSave(circuit, 'Autosave', new Date(), setup, memories));
     setAutosaveProblem(r.ok ? null : msg('saves.autosaveFailed', { problem: r.error }));
-  }, [store, circuit, version, setup]);
+  }, [store, circuit, version, setup, memories]);
 
   // `listVersion` is listed so the list is re-read after saving or deleting.
   const list = useMemo(() => (store ? listSaves(store) : { saves: [], damaged: [] }), [store, listVersion]);
@@ -51,7 +52,7 @@ export function useSaves({ store, board, circuit, version, setup, say, onLoad }:
     problem: autosaveProblem ?? (list.error ? storageMsg(list.error) : null),
     saveAs: (name) => {
       if (!store) return;
-      const save = makeSave(circuit, name.trim(), new Date(), setup);
+      const save = makeSave(circuit, name.trim(), new Date(), setup, memories);
       let r = saveNamed(store, save);
       if (!r.ok && r.exists) {
         if (!window.confirm(t('saves.confirmReplace', { name: name.trim() }))) return;

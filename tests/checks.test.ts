@@ -396,4 +396,5 @@ const SAMPLE: Record<WarningCode, object> = {
   'outputs-off': { chip: 'U1', number: '74HC574', pin: '1', name: 'OE′', fn: 'output-enable' },
   'display-test': { chip: 'U1', pin: '3' },
   'display-blank': { chip: 'U1', pin: '4' },
+  'board-bus-conflict': { drivers: ['dmRd', 'acc2bus'] },
 };

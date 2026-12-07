@@ -1,5 +1,5 @@
 /** The simple computer board's logic: combinational signals and the clock edge. */
-import { BUS_DRIVERS, BUS_NOISE_MS, DM_WORDS, IMEM_WORDS, type BusDriver, type ControlName } from '../components/datapath';
+import { BUS_DRIVERS, BUS_NOISE_MS, CONTROL_INPUTS, DM_WORDS, IMEM_WORDS, type BusDriver, type ControlName } from '../components/datapath';
 import type { Level } from '../components/types';
 
 export interface DatapathState {
@@ -109,6 +109,14 @@ export function effectiveControls(inputs: DatapathInputs): Record<ControlName, 0
     acc2bus: read('acc2bus'),
     ext2bus: read('ext2bus'),
   };
+}
+
+/** The control ribbon as the bench reads it (by board signal name) into board inputs. */
+export function datapathInputsOf(board: Readonly<Record<string, 'on' | 'off' | 'undefined'>>): Pick<DatapathInputs, 'controls' | 'clock2P'> {
+  const level = (s: string): Level => (board[s] === 'on' ? 1 : board[s] === 'undefined' ? 'X' : 0);
+  const controls: Partial<Record<ControlName, Level>> = {};
+  for (const n of CONTROL_INPUTS) controls[n] = level(n);
+  return { controls, clock2P: level('clock2P') };
 }
 
 export function datapathSignals(state: DatapathState, inputs: DatapathInputs = {}): DatapathSignals {

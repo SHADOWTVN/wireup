@@ -30,6 +30,7 @@ export const SEVERITY: Record<WarningCode, Severity> = {
   'outputs-agree': 'warning',
   'io-switches-joined': 'warning',
   'io-input-undefined': 'warning',
+  'board-bus-conflict': 'warning',
   'relay-weak-drive': 'warning',
   'logic-unstable': 'warning',
   'not-converged': 'warning',

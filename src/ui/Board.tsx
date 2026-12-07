@@ -2,6 +2,7 @@
 import { memo, useRef, type MouseEvent, type PointerEvent } from 'react';
 import type { Part } from '../components/catalog';
 import type { BenchResult } from '../sim/bench';
+import { t } from '../i18n';
 import { bendTarget, type BendTarget } from './editor';
 import { doubleClickAction } from './chipCardContent';
 import { numbersOverRibbons, type ConnectorDrawing } from './ioLayout';
@@ -260,6 +261,12 @@ export function Board(props: BoardProps) {
         {props.connectors.map((c) => (
           <g key={c.id} className="io-connector">
             <rect x={c.x0 + 0.4 * P} y={0} width={c.x1 - c.x0 - 0.8 * P} height={c.yTop} className="ribbon" />
+            {c.id === 'control' && (
+              <text x={(c.x0 + c.x1) / 2} y={c.yTop / 2} className="ribbon-note" data-ribbon-note="">
+                <title>{t('cb.ribbonNote')}</title>
+                {t('cb.ribbonNote')}
+              </text>
+            )}
             <rect x={c.x0} y={c.yTop} width={c.x1 - c.x0} height={c.yBottom - c.yTop} rx={0.25 * P} className="connector-body" />
             <rect x={c.x0 + 0.12 * P} y={c.yTop + 0.12 * P} width={c.x1 - c.x0 - 0.24 * P} height={c.yBottom - c.yTop - 0.24 * P} rx={0.12 * P} className="connector-label" />
             {c.labels.map((l, i) => {
@@ -267,6 +274,14 @@ export function Board(props: BoardProps) {
               const bar = l.text.endsWith('\u0305');
               const text = bar ? l.text.slice(0, -1) : l.text;
               const mid = (c.yTop + c.yBottom) / 2;
+              // The control ribbon's long signal names stand on end.
+              if (c.id === 'control') {
+                return (
+                  <text key={i} x={l.x} y={mid} transform={`rotate(-90 ${l.x} ${mid})`} className="connector-text is-vertical" data-ribbon-pin={text}>
+                    {text}
+                  </text>
+                );
+              }
               return (
                 <g key={i}>
                   <text x={l.x} y={mid} className={`connector-text${text.length > 2 ? ' is-long' : text.length > 1 ? ' is-two' : ''}`}>

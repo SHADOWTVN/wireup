@@ -160,6 +160,8 @@ summary { cursor: pointer; color: var(--rail-blue); }
 .connector-text { font-size: 8.4px; fill: #14201f; text-anchor: middle; dominant-baseline: central; font-weight: 700; }
 .connector-text.is-two { font-size: 6.6px; letter-spacing: -0.4px; }
 .connector-text.is-long { font-size: 4.6px; }
+.connector-text.is-vertical { font-size: 3.3px; letter-spacing: -0.1px; }
+.ribbon-note { font-size: 4.2px; fill: #1d1b16; text-anchor: middle; dominant-baseline: central; font-style: italic; }
 .connector-bar { stroke: #14201f; stroke-width: 0.9; stroke-linecap: round; }
 .bb-label.is-over-ribbon { fill: #1d1b16; font-weight: 700; paint-order: stroke; stroke: #ecebe6; stroke-width: 1.6px; stroke-linejoin: round; }
 
@@ -545,3 +547,52 @@ summary { cursor: pointer; color: var(--rail-blue); }
   color: var(--bench-ink); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85rem;
 }
 
+
+/* ==== The simple computer board and its memory editor ==== */
+.cb-board, .mem-editor { margin-top: 14px; padding: 10px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.18); border: 1px solid rgba(255, 255, 255, 0.08); }
+.cb-title, .mem-title { margin: 0 0 8px; font-size: 1rem; }
+.cb-svg { display: block; width: 100%; height: auto; max-height: 70vh; user-select: none; }
+.cb-pcb { fill: #1f5a36; stroke: #123a22; stroke-width: 3; }
+.cb-wire { fill: none; stroke: #cfe3d2; stroke-width: 2; stroke-linejoin: round; }
+.cb-bus { fill: none; stroke: #e9f2ea; stroke-width: 5; stroke-linecap: round; }
+.cb-block { fill: rgba(233, 242, 234, 0.08); stroke: #e9f2ea; stroke-width: 2.4; }
+.cb-clock { fill: none; stroke: #e9f2ea; stroke-width: 1.6; }
+.cb-signal, .cb-label, .cb-small { fill: #eef6ef; text-anchor: middle; dominant-baseline: central; font-family: var(--font); }
+.cb-signal { font-size: 17px; font-weight: 600; }
+.cb-label { font-size: 16px; font-weight: 700; }
+.cb-big { font-size: 24px; }
+.cb-small { font-size: 12px; }
+.cb-ext-note { font-size: 13px; text-anchor: start; }
+.cb-bus-label { font-size: 22px; letter-spacing: 6px; }
+.cb-flag { fill: #ffd23f; font: 700 14px var(--font); text-anchor: middle; }
+.cb-display-face { fill: #2a2523; stroke: #0e0d0c; stroke-width: 2; }
+.cb-seg { fill: #3b1714; }
+.cb-seg.is-on { fill: #ff3b30; filter: drop-shadow(0 0 2px rgba(255, 59, 48, 0.8)); }
+.cb-led { stroke: #0b1a10; stroke-width: 1; }
+.cb-red { fill: #5a1a1a; }
+.cb-red.is-on { fill: #ff3b30; filter: drop-shadow(0 0 4px rgba(255, 59, 48, 0.9)); }
+.cb-green { fill: #1d3d25; }
+.cb-green.is-on { fill: #6dff7a; filter: drop-shadow(0 0 4px rgba(109, 255, 122, 0.8)); }
+.cb-yellow { fill: #4a4214; }
+.cb-yellow.is-on { fill: #ffe14d; filter: drop-shadow(0 0 4px rgba(255, 225, 77, 0.8)); }
+.cb-button { cursor: pointer; }
+.cb-button:focus-visible { outline: none; }
+.cb-button:focus-visible .cb-button-body { stroke: var(--amber); stroke-width: 3; }
+.cb-button-body { fill: #c9ccce; stroke: #5b5f62; stroke-width: 1.5; }
+.cb-button-cap { fill: #24272a; }
+.cb-button.is-pressed .cb-button-cap, .cb-button.is-held .cb-button-cap { fill: #55595d; }
+.cb-tape { fill: rgba(236, 222, 170, 0.85); }
+.cb-board.is-dark .cb-seg.is-on { fill: #3b1714; filter: none; }
+.cb-note, .mem-note { margin: 8px 0 0; color: var(--bench-muted); font-size: 0.88rem; max-width: 110ch; }
+.mem-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
+.mem-head .mem-title { margin: 0; }
+.mem-tabs { display: flex; gap: 4px; }
+.mem-tabs button { background: #4b6a6c; color: var(--bench-ink); border-color: #5f7f81; padding: 4px 10px; }
+.mem-tabs button[aria-pressed="true"] { background: var(--amber); color: var(--ink); border-color: var(--amber); font-weight: 600; }
+.mem-clear { margin-left: auto; background: transparent; color: var(--bench-ink); border-color: #8fa9a6; padding: 4px 10px; }
+.mem-grid { border-collapse: collapse; font: 13px/1 ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; }
+.mem-grid th { padding: 2px 4px; color: var(--bench-muted); font-weight: 600; }
+.mem-grid td { padding: 1px; }
+.mem-grid input { width: 3.6ch; padding: 2px 1px; text-align: center; font: inherit; text-transform: uppercase; color: var(--ink); background: var(--paper); border: 1px solid #9db0ad; border-radius: 2px; }
+.mem-grid.mem-dm input { width: 2.8ch; }
+.mem-grid td.is-current input { outline: 2px solid var(--amber); outline-offset: 0; font-weight: 700; }

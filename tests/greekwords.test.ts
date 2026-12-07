@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { render, setLang, type Lang } from '../src/i18n';
 import { el } from '../src/i18n/el';
 import { en } from '../src/i18n/en';
+import { CONTROL_INPUTS, CONTROL_RIBBON, DATAPATH_DISPLAYS } from '../src/components/datapath';
 import { renderAll } from './textSamples';
 
 afterEach(() => setLang('en'));
@@ -16,7 +17,9 @@ const ENGLISH = all('en');
 const ALLOWED = new Set([
   'LED', 'WireUp', 'breadboard', 'Breadboard', 'browser', 'datasheet', 'bit', 'Bit', 'byte', 'flip-flop', 'CMOS', 'BCD', 'RAM',
   'Enter', 'ENTER', 'Escape', 'Shift', 'Delete', 'Backspace', 'Ctrl',
-  'Hi-Z', 'High-Z', 'mA', 'ms', 'Texas', 'Instruments', 'Alliance', 'Memory', 'Hitachi',
+  'Hi-Z', 'High-Z', 'mA', 'ms', 'Texas', 'Instruments', 'Alliance', 'Memory', 'Hitachi', 'Tab',
+  // The simple computer board's signal names, as printed on it.
+  ...CONTROL_INPUTS, ...DATAPATH_DISPLAYS, ...CONTROL_RIBBON.flatMap((r) => [r.signal, ...r.pin.split('_')]), 'ck', 'ExtBus',
 ]);
 /** Names rather than words: with a digit (U1, DB7, M3.C12, 74HC08, 3Fh, FFh), one letter (Q, a), or short capitals (OE, CLK, R/W, AND). */
 const isName = (w: string) => /\d/.test(w) || /^[A-Za-z]$/.test(w) || /^[A-Z][A-Z/]{0,4}$/.test(w) || /^[0-9A-F]+h$/.test(w) || /Error$/.test(w);

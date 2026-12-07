@@ -9,6 +9,11 @@ import { createWorkbench } from './circuit/workbench';
 import { snapshot } from './explain/commentary';
 import { commentMsg, EL_NAME, EN_NAME, getLang, loadLang, msg, saveLang, setLang, t, type Lang, type Text } from './i18n';
 import { Board, type Preview } from './ui/Board';
+import { DatapathBoard } from './ui/DatapathBoard';
+import { MemoryEditor } from './ui/MemoryEditor';
+import { useDatapath } from './ui/hooks/useDatapath';
+import { memoriesFromSave, type Memories } from './storage/format';
+import type { SwitchValues } from './board/ioboard';
 import { ChipCard } from './ui/ChipCard';
 import { RelayCard } from './ui/RelayCard';
 import { Guide } from './ui/Guide';
@@ -154,14 +159,23 @@ export function App() {
   };
 
   const ioSwitches = useIoSwitches(say);
-  const clock = useClock(circuit, io, { powerOn, ioValues: ioSwitches.values, version });
+  // The simple computer board's outputs reach the bench as I/O board outputs.
+  const [boardOutputs, setBoardOutputs] = useState<SwitchValues['board']>({});
+  const ioValues = useMemo<SwitchValues>(() => ({ ...ioSwitches.values, board: boardOutputs }), [ioSwitches.values, boardOutputs]);
+  const clock = useClock(circuit, io, { powerOn, ioValues, version });
   // Power off resets the keypad.
   const keypadAction = ioSwitches.keypadAction;
   useEffect(() => {
     if (!powerOn) keypadAction({ type: 'power-off' });
   }, [powerOn]);
   const result = clock.result;
-  const findings = useMemo(() => listFindings(board, circuit.getParts(), result, powerOn, io), [board, circuit, result, powerOn, io, version]);
+  const datapath = useDatapath({ reading: result.io, active: io.setup === 'computer-board', keypad: ioSwitches.keypad.sent, initial: boot.memories, say });
+  useEffect(() => setBoardOutputs(datapath.outputs), [datapath.outputs]);
+  const boardWarning = datapath.warning;
+  const findings = useMemo(
+    () => listFindings(board, circuit.getParts(), boardWarning ? { ...result, allWarnings: [...result.allWarnings, boardWarning] } : result, powerOn, io),
+    [board, circuit, result, powerOn, io, version, boardWarning],
+  );
   const [shownWarning, setShownWarning] = useState<string | null>(null);
   const flagged = flaggedOf(findings, shownWarning, circuit.getParts());
   const editor = useEditor({
@@ -184,9 +198,11 @@ export function App() {
     circuit,
     version,
     setup: io.setup,
+    memories: datapath.memories,
     say,
     onLoad: (save, name) => {
       bench.load(save);
+      datapath.loadMemories(memoriesFromSave(save.datapath) as Memories);
       setPowerOn(false);
       replaced({ kind: 'loaded', name }, msg('app.loaded', { name }));
     },
@@ -244,6 +260,7 @@ export function App() {
       editor.cancelBendDrag();
       editor.releaseSwitch();
       ioSwitches.release();
+      datapath.release();
     },
   });
 
@@ -392,6 +409,29 @@ export function App() {
           <p className="hover-info" id="hover-info">
             {inspected ? describeHole(inspected, board, circuit, result, io) : t('app.hoverHint')}
           </p>
+          {io.setup === 'computer-board' && (
+            <>
+              <DatapathBoard
+                state={datapath.state}
+                signals={datapath.signals}
+                inverted={datapath.inverted}
+                held={datapath.held}
+                clkPressed={datapath.clkPressed}
+                onPress={datapath.press}
+                onRelease={datapath.release}
+                onToggleHold={datapath.toggleHold}
+                onReset={datapath.reset}
+              />
+              <MemoryEditor
+                memories={datapath.memories}
+                pc={datapath.signals ? datapath.state.pc : null}
+                addr={datapath.signals ? datapath.signals.addr : null}
+                onWrite={datapath.setWord}
+                onClear={datapath.clearMemories}
+                say={say}
+              />
+            </>
+          )}
           <Fold id="advanced" className="advanced" title={t('adv.title')} level={2} open={panels.advanced} onToggle={fold('advanced').onToggle}>
             <p className="advanced-note">{t('adv.note')}</p>
             <TimeAdvanced

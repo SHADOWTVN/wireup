@@ -23,6 +23,7 @@ export function describeHole(holeId: string, board: Breadboard, circuit: Circuit
     const info = ioSignalInfo(sig.name);
     if (info.what === 'keypad') parts.push(t('hole.keypad', { bit: info.bit }));
     else if (info.what === 'hex') parts.push(t('hole.hex', { bit: info.bit }));
+    else if (info.what === 'board') parts.push(t('hole.board', { pin: info.pin, dir: info.dir }));
     else if (info.what === 'switch') parts.push(t('hole.ioOut', { signal: display(sig.name), switchName: info.name, inverted: info.inverted }));
     else parts.push(t('hole.ioIn', { led: info.what === 'led', name: info.name }));
   }

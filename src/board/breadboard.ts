@@ -73,7 +73,7 @@ export interface FixedConnection {
 export type Occupancy =
   | { kind: 'bridge' }
   /** A pin of the I/O board's connector; `signal` is null for an unused position. */
-  | { kind: 'io-pin'; connector: 'switches' | 'leds' | 'keypad' | 'middle' | 'hex'; signal: string | null };
+  | { kind: 'io-pin'; connector: 'switches' | 'leds' | 'keypad' | 'middle' | 'hex' | 'control'; signal: string | null };
 
 export interface Reservation {
   id: string;

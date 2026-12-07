@@ -41,11 +41,11 @@ function SetupPicker({ setup, onSetup }: { setup: IoSetup; onSetup(s: IoSetup): 
   );
 }
 
-function HexView({ live, keypad, powered, connected, onOpen, onHint }: { live: string; keypad: KeypadState; powered: boolean; connected: boolean; onOpen(): void; onHint: IoPanelProps['onHexHint'] }) {
+function HexView({ live, keypad, powered, connected, circuitConnected, onOpen, onHint }: { live: string; keypad: KeypadState; powered: boolean; connected: boolean; circuitConnected: boolean; onOpen(): void; onHint: IoPanelProps['onHexHint'] }) {
   const screen = hexScreen(keypad, live);
   const aria = !powered ? t('io.hexDark') : t('io.hexAria', { circuit: screen.circuit, keypad: screen.keypad?.trim() ? screen.keypad.trimEnd() : null });
   const line = (n: 0 | 1, label: string, chars: string) => (
-    <div className="hex-line">
+    <div className={`hex-line${n === 0 && !circuitConnected ? ' is-unconnected' : ''}`} title={n === 0 && !circuitConnected ? t('io.notInSetup') : undefined}>
       <span className="hex-label">{label}</span>
       <span className="hex-digits">
         {[...chars, ' '].map((ch, i) => (
@@ -228,7 +228,7 @@ export function IoPanel({ reading, values, held, onToggle, onPress, onRelease, o
       </div>
       <p className="io-note">{t('io.note')}</p>
       <div className="io-hex-keypad">
-        <HexView live={live} keypad={keypad} powered={reading.powered} connected={connects.hexDisplay} onOpen={onOpenHexCard} onHint={onHexHint} />
+        <HexView live={live} keypad={keypad} powered={reading.powered} connected={connects.hexDisplay} circuitConnected={connects.hexCircuit} onOpen={onOpenHexCard} onHint={onHexHint} />
         <KeypadView powered={reading.powered} connected={connects.keypad} live={live} onKeypad={onKeypad} />
       </div>
       <p className="io-note">{t('io.keypadNote')}</p>

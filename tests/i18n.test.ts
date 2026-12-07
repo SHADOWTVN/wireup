@@ -134,7 +134,8 @@ describe('rendered text', () => {
     if (field === 'fn') return FN;
     if (field === 'changes') return [[{ pin: '1', from: 'M2.F20', to: 'M2.F30' }]];
     if (field === 'holes') return [['M1.A30', 'M1.B30']];
-    if (field === 'setup') return key === 'storage.setup-unknown' ? ['four-cables'] : ['two-cables', 'three-cables'];
+    if (field === 'setup') return key === 'storage.setup-unknown' ? ['four-cables'] : ['two-cables', 'three-cables', 'computer-board'];
+    if (field === 'drivers') return [['dmRd', 'acc2bus'], ['dmRd', 'acc2bus', 'ext2bus', 'im2bus']];
     if (field === 'circuit') return ['1B2C'];
     if (field === 'keypad' && key === 'io.hexAria') return ['0D7E', null];
     if (field === 'ref') {
@@ -320,6 +321,7 @@ describe('bench warnings', () => {
     'outputs-off': { code: 'outputs-off', partId: 'ic74573-1', chip: 'U1', number: '74HC573', pin: '1', name: 'OE′', fn: 'output-enable' },
     'display-test': { code: 'display-test', partId: 'ic4511-1', chip: 'U1', pin: '3' },
     'display-blank': { code: 'display-blank', partId: 'ic4511-1', chip: 'U1', pin: '4' },
+    'board-bus-conflict': { code: 'board-bus-conflict', drivers: ['dmRd', 'acc2bus', 'ext2bus'] },
   };
   const textOf = (w: AnyWarning) => render({ key: `warning.${w.code}`, params: w });
 

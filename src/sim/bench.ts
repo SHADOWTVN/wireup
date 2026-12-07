@@ -45,7 +45,9 @@ export type BenchWarning =
   | { code: 'outputs-fighting'; a: Driver; b: Driver; more: number }
   /** The same, both at the same level for now. */
   | { code: 'outputs-agree'; a: Driver; b: Driver; more: number }
-  | { code: 'io-input-undefined'; target: 'led' | 'segment' | 'hex'; name: string }
+  | { code: 'io-input-undefined'; target: 'led' | 'segment' | 'hex' | 'board'; name: string }
+  /** The simple computer board's BUS with 2 or more drivers on (`drivers` are their enables). */
+  | { code: 'board-bus-conflict'; drivers: string[] }
   /** A control pin at 1 keeps the chip's outputs off: output enable (OE′, G′) or chip select (CE′). */
   | { code: 'outputs-off'; partId: string; chip: string; number: string; pin: string; name: string; fn: 'output-enable' | 'chip-select' }
   /** 74HC4511: LT′ at 0 lights every segment; BL′ at 0 blanks the display. */
@@ -71,6 +73,7 @@ export const WARNING_CODES = [
   'outputs-off',
   'display-test',
   'display-blank',
+  'board-bus-conflict',
 ] as const satisfies readonly (SimWarning | BenchWarning)['code'][];
 
 export interface IoReading {
@@ -80,6 +83,8 @@ export interface IoReading {
   segments: Record<string, 'on' | 'off' | 'undefined'>;
   /** Empty with 2 cables. */
   hex: Record<string, 'on' | 'off' | 'undefined'>;
+  /** The simple computer board's inputs, by its signal names; empty in the other setups. */
+  board: Record<string, 'on' | 'off' | 'undefined'>;
 }
 
 export interface BenchOptions extends Omit<NetlistOptions, 'logicOutputs' | 'extraElements' | 'relayStates'> {
@@ -438,7 +443,7 @@ function controlPinFacts(chips: BenchChip[], states: Record<string, ChipState>, 
 
 function readIoBoard(io: IoBoard, ioValues: SwitchValues, result: SimResult, warnings: BenchWarning[]): IoReading {
   const powered = result.supply.status === 'on';
-  const reading: IoReading = { powered, switches: { ...ioValues }, leds: {}, segments: {}, hex: {} };
+  const reading: IoReading = { powered, switches: { ...ioValues }, leds: {}, segments: {}, hex: {}, board: {} };
   for (const s of io.signals) {
     if (s.kind !== 'in') continue;
     // Unconnected inputs read 0.
@@ -447,9 +452,11 @@ function readIoBoard(io: IoBoard, ioValues: SwitchValues, result: SimResult, war
     const info = ioSignalInfo(s.name);
     if (info.what === 'led') reading.leds[s.name] = state;
     else if (info.what === 'hex') reading.hex[String(info.bit)] = state;
+    else if (info.what === 'board') reading.board[info.signal] = state;
     else reading.segments[s.name] = state;
     if (state === 'undefined') {
-      warnings.push({ code: 'io-input-undefined', target: info.what === 'led' ? 'led' : info.what === 'hex' ? 'hex' : 'segment', name: info.what === 'hex' ? String(info.bit) : s.name });
+      const target = info.what === 'led' ? 'led' : info.what === 'hex' ? 'hex' : info.what === 'board' ? 'board' : 'segment';
+      warnings.push({ code: 'io-input-undefined', target, name: info.what === 'hex' ? String(info.bit) : s.name });
     }
   }
   return reading;

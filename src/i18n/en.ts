@@ -19,11 +19,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const whenOn = (off: boolean | undefined, now: string, later: string) => (off ? `With the power off: when you switch it on, ${later}` : now);
 /** Pin words with a comma of their own get a closing comma before the verb. */
 const closed = (s: string) => (/,[^)]*$/.test(s) ? `${s},` : s);
-const setupName = (setup: IoSetup): string => (setup === 'three-cables' ? 'Keypad + hex display' : 'Switches + LEDs');
+const setupName = (setup: IoSetup): string => (setup === 'three-cables' ? 'Keypad + hex display' : setup === 'computer-board' ? 'Simple computer board' : 'Switches + LEDs');
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const setupDetail = (setup: IoSetup) => {
-  const c = setupContents(setup === 'three-cables' ? 'three-cables' : 'two-cables');
-  const items = [c.keypad ? 'keypad' : '', `${c.switches} switches`, `${c.leds} LEDs`, c.segmentDisplay ? 'the 7-segment display' : '', c.hexDisplay ? 'the hex display' : ''];
+  const c = setupContents(setup === 'three-cables' || setup === 'computer-board' ? setup : 'two-cables');
+  const items = [c.computerBoard ? 'the simple computer board’s control ribbon' : '', c.keypad ? (c.computerBoard ? 'the keypad, wired to the board’s ExtBus' : 'keypad') : '', `${c.switches} switches`, `${c.leds} LEDs`, c.segmentDisplay ? 'the 7-segment display' : '', c.hexDisplay ? 'the hex display' : ''];
   return `${c.cables} ribbon cables: ${andList(items.filter(Boolean))}`;
 };
 const stepText = (w: StepWhat, f: Fmt): string => {
@@ -168,11 +168,13 @@ export const en = {
     const info = p.signal ? ioSignalInfo(p.signal) : null;
     if (info?.what === 'keypad') return `a pin of the keypad connector (K${info.bit}, bit ${info.bit})`;
     if (info?.what === 'hex') return `a pin of the hex display connector (L${info.bit}, bit ${info.bit})`;
+    if (info?.what === 'board') return `a pin of the simple computer board’s control ribbon (signal ${info.pin})`;
     const which = p.connector === 'switches' ? 'switch connector' : p.connector === 'middle' ? 'middle connector' : 'LED connector';
     return `a pin of the I/O board’s ${which} (${p.signal ? `signal ${p.signal}` : 'unused position'})`;
   },
   'driver.io': (p: Extract<Driver, { kind: 'io' }>) => {
     const info = ioSignalInfo(p.signal);
+    if (info.what === 'board') return `simple computer board output ${info.pin}`;
     return info.what === 'keypad' ? `keypad pin K${info.bit} (bit ${info.bit})` : `I/O board signal ${p.signal}`;
   },
   'driver.chip': (p: Extract<Driver, { kind: 'chip' }>) => `${p.chip} output pin ${p.pin}`,
@@ -290,10 +292,14 @@ export const en = {
       `${a} and ${b} will be joined together. Whenever the two differ, the I/O board’s outputs will drive against each other.`,
     );
   },
-  'warning.io-input-undefined': (p: { target: 'led' | 'segment' | 'hex'; name: string }) =>
-    p.target === 'hex'
+  'warning.io-input-undefined': (p: { target: 'led' | 'segment' | 'hex' | 'board'; name: string }) =>
+    p.target === 'board'
+      ? `The simple computer board’s input ${p.name} gets neither a clear 0 nor a clear 1; the board reads it as 0.`
+      : p.target === 'hex'
       ? `Bit ${p.name} of the I/O board’s hex display gets neither a clear 0 nor a clear 1, so its digit shows “?”.`
       : `The I/O board’s ${p.target === 'led' ? `LED ${p.name}` : `segment ${p.name}`} gets neither a clear 0 nor a clear 1, so it may light or not at random.`,
+  'warning.board-bus-conflict': (p: { drivers: string[] }) =>
+    `${p.drivers.length} drivers are on the simple computer board’s BUS at once (${andList(p.drivers)}), so its value is not defined: the BUS display shows changing values, and whatever loads from the BUS on a clock edge gets the value shown.`,
   'warning.outputs-off': (p: { chip: string; number: string; pin: string; name: string; fn: 'output-enable' | 'chip-select' }) =>
     `${p.chip} (${p.number}): pin ${p.pin} (${p.name}) is at 1, so ${
       p.fn === 'chip-select' ? 'the chip is not selected and gives no data out' : p.number === '62256' ? 'its data pins give no data out' : 'its outputs are turned off: they drive nothing'
@@ -364,6 +370,33 @@ export const en = {
   'io.hexCircuit': 'Circuit:',
   'io.hexKeypad': 'Keypad:',
   'io.keypadNote': 'Keypad: ENTER moves the cursor to the display’s second line, and the first line stops following the circuit. Type up to four hex digits (they replace the number from the left), then ENTER again sends it on pins K15–K0. * types E and # types F. Switching the power off resets it to 0000.',
+  'cb.title': 'Simple computer board',
+  'cb.ribbonNote': 'Control ribbon: the order of the signals is not verified',
+  'cb.aria': 'Simple computer board: displays, LEDs and push-buttons',
+  'cb.display': (p: { name: string; value: string | null }) => (p.value === null ? `${p.name} display: dark` : `${p.name} display: ${p.value}`),
+  'cb.cycle': 'Cycle',
+  'cb.busUndefined': 'BUS value not defined',
+  'cb.extBus': 'ExtBus: keypad bits 7–0',
+  'cb.ledAria': (p: { name: string; on: boolean }) => `LED ${p.name} ${p.on ? 'on' : 'off'}`,
+  'cb.invertAria': (p: { name: string; value: number; held: boolean }) => `Push-button that inverts ${p.name} while held; ${p.name} now reads ${p.value}${p.held ? ', held down' : ''}`,
+  'cb.clkAria': (p: { ck: number }) => `CLK push-button: pressing it gives a rising clock edge (ck is now ${p.ck}).`,
+  'cb.reset': 'Reset',
+  'cb.resetAria': 'Reset push-button: PC and Cycle go to 0; the memories are kept.',
+  'cb.resetDone': 'Reset: PC and Cycle are 0. The memories are kept.',
+  'cb.held': (p: { name: string }) => `The ${p.name} push-button is held down. Click it again to let go.`,
+  'cb.letGo': (p: { name: string }) => `The ${p.name} push-button let go.`,
+  'cb.note': 'Hold a push-button to invert its control input; Shift+click keeps it held. CLK, or a 1 on the ribbon’s clock2P input, gives a rising clock edge. Reset sets PC and Cycle to 0. Unconnected control inputs read 0. The control ribbon’s order and the connector columns are not verified.',
+  'mem.title': 'Memories of the simple computer board',
+  'mem.which': 'Memory',
+  'mem.imem': 'IMEM: 256 words, 3 hex digits each',
+  'mem.dm': 'DM: 256 bytes, 2 hex digits each',
+  'mem.cellAria': (p: { mem: string; addr: string }) => `${p.mem} address ${p.addr}`,
+  'mem.clear': 'Clear memories',
+  'mem.confirmClear': 'Set every word of IMEM and DM to 0?',
+  'mem.cleared': 'IMEM and DM are now all 0.',
+  'mem.written': (p: { mem: string; addr: string; value: string }) => `${p.mem} address ${p.addr} is now ${p.value}.`,
+  'mem.bad': (p: { digits: number }) => `Type up to ${p.digits} hex digits (0–9, A–F). The word keeps its value.`,
+  'mem.note': 'Type hex digits, then press Enter or Tab. The outlined word is the one the board reads now: IMEM at PC, DM at ADDR. The memories are saved with your circuit, and switching the power on keeps them; the board itself changes DM when it writes.',
   'kp.typing': 'Keypad: typing. Its pins keep the number last sent until the next ENTER.',
   'kp.sent': (p: { value: string }) => `Keypad: now sending ${p.value}.`,
   'hex.title': 'Hex display (16 inputs, four hex digits)',
@@ -437,6 +470,10 @@ export const en = {
   'hole.ioIn': (p: { led: boolean; name: string }) => `This group goes to the I/O board’s ${p.led ? `red LED ${p.name}` : `display segment ${p.name}`}.`,
   'hole.keypad': (p: { bit: number }) => `This group carries keypad bit ${p.bit} (bit 15 is the most significant): the keypad drives the number last sent with ENTER.`,
   'hole.hex': (p: { bit: number }) => `This group goes to bit ${p.bit} of the I/O board’s hex display (bit 15 is the most significant). With nothing on it, it reads 0.`,
+  'hole.board': (p: { pin: string; dir: 'in' | 'out' }) =>
+    p.dir === 'in'
+      ? `This group goes to the simple computer board’s input ${p.pin}, on its control ribbon (the ribbon’s order is not verified). With nothing on it, it reads 0.`
+      : `This group carries the simple computer board’s output ${p.pin}, from its control ribbon (the ribbon’s order is not verified).`,
   'hole.partPin': (p: { type: ComponentType; pin: string; ref: PartRef }, f: Fmt) =>
     p.ref.chip ? `It holds ${f.pinName(p.type, p.pin)} of ${f.label(p.ref)}.` : `It holds the ${f.pinName(p.type, p.pin)} of ${f.label(p.ref)}.`,
   'hole.notConnected': (p: { logic: string | null }) => `It is not connected to the supply${p.logic !== null ? ` (logic ${p.logic})` : ''}.`,
@@ -547,7 +584,7 @@ export const en = {
   'guide.breadboard.3': 'Holes are named by module, row and column: M2.C35 is module 2, row C, column 35, and R2.+10 is power strip 2, red (+) line, column 10. Point at any hole to see which holes it is connected to.',
   'guide.power.title': 'Power and the I/O board',
   'guide.power.1': 'Switch the power on with the power supply’s switch. LEDs light, chips work and the displays show what your circuit does. In WireUp you can keep building with the power on; on a real bench, switch it off first. The clock’s speed, stepping and the relay graph are under Advanced, below the board.',
-  'guide.power.2': 'The I/O board brings switches, LEDs, a keypad and displays to the top rows of module 1 through ribbon cables. Choose its setup on the I/O board: “Switches + LEDs” (8 switches, 8 LEDs and the 7-segment display) or “Keypad + hex display” (keypad, switches M to D, LEDs 0–7 and the hex display). Point at a setup’s button to see what it brings.',
+  'guide.power.2': 'The I/O board brings switches, LEDs, a keypad and displays to the top rows of module 1 through ribbon cables. Choose its setup on the I/O board: “Switches + LEDs” (8 switches, 8 LEDs and the 7-segment display), “Keypad + hex display” (keypad, switches M to D, LEDs 0–7 and the hex display), or “Simple computer board” (the board’s control ribbon, switches M to D and LEDs 0–7; the keypad drives the board’s ExtBus). Point at a setup’s button to see what it brings.',
   'guide.more.title': 'When you need more',
   'guide.more.1': 'Warnings lists electrical mistakes, the most serious first, and shows how many there are on its title; click one to outline its parts. Connections says, after each change, what a wire or part now touches. Click a title, such as Connections, to open or close it.',
   'guide.more.2': 'Double-click a chip, a relay or the hex display for its card: what it does, its pins, and what is happening now.',
@@ -665,6 +702,7 @@ export const en = {
   'storage.position-damaged': (p: { name: string; index: number }) => `Part ${p.index} of “${p.name}” has a damaged position.`,
   'storage.settings-damaged': (p: { name: string; index: number }) => `Part ${p.index} of “${p.name}” has damaged settings.`,
   'storage.cannot-place': (p: Extract<StorageProblem, { code: 'cannot-place' }>, f: Fmt) => `“${p.name}” cannot be placed on the board: ${f.placement(p.problem)}`,
+  'storage.memory-damaged': (p: Extract<StorageProblem, { code: 'memory-damaged' }>) => `“${p.name}” has damaged memory contents for the simple computer board.`,
   'storage.setup-unknown': (p: Extract<StorageProblem, { code: 'setup-unknown' }>) => `“${p.name}” is for an I/O board setup this version does not know (${p.setup}).`,
   'storage.read-refused': (p: { detail: string }) => `The browser does not allow reading saved circuits here. (${p.detail})`,
   'storage.list-damaged': 'The list of saved circuits is damaged and cannot be read.',
@@ -694,7 +732,9 @@ export const en = {
           ? `I/O board display segment ${p.name}`
           : p.what === 'keypad'
             ? `keypad pin K${p.bit} (bit ${p.bit})`
-            : `hex display bit L${p.bit}`,
+            : p.what === 'board'
+              ? `simple computer board ${p.dir === 'in' ? 'input' : 'output'} ${p.pin}`
+              : `hex display bit L${p.bit}`,
   'cm.bit': (p: PinBit) => `bit ${p.bit} of ${p.group === 'named' ? p.bus : p.group === 'address' ? 'the address' : p.group === 'data' ? 'the data' : 'the sum'}`,
   'cm.chipPin': (p: { label: string; pin: string; role: string; bit: string | null; number: string }) => `${p.label} pin ${p.pin} (${p.role}${p.bit ? `, ${p.bit}` : ''}, ${p.number})`,
   'cm.chipPinShort': (p: { label: string; pin: string; name: string; bit: string | null }) => `${p.label} pin ${p.pin}${p.bit ? ` (${p.name}, ${p.bit})` : ''}`,

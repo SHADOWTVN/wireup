@@ -194,8 +194,8 @@ describe('rendered text', () => {
 
 describe('the chip buttons in the parts tray', () => {
   const CHIPS = ['ic7408', 'ic7432', 'ic7404', 'ic7486', 'ic7402', 'ic4511', 'ic74283', 'ic74573', 'ic74574', 'ic74257', 'ic62256'] as const;
-  it('show a short label (number, and the gate for gate chips), the same in both languages', () => {
-    expect(CHIPS.map((c) => en[`tool.${c}`])).toEqual(['74HC08 AND', '74HC32 OR', '74HC04 NOT', '74HC86 XOR', '74HC02 NOR', '74HC4511', '74HC283', '74HC573', '74HC574', '74HC257', '62256']);
+  it('show a short label (part number and a short word), the same in both languages', () => {
+    expect(CHIPS.map((c) => en[`tool.${c}`])).toEqual(['74HC08 AND', '74HC32 OR', '74HC04 NOT', '74HC86 XOR', '74HC02 NOR', '74HC4511 7-seg', '74HC283 adder', '74HC573 latch', '74HC574 flip-flop', '74HC257 mux', '62256 RAM']);
     for (const c of CHIPS) expect(el[`tool.${c}`], c).toBe(en[`tool.${c}`]);
   });
 

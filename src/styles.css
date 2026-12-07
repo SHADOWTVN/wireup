@@ -94,6 +94,7 @@ summary { cursor: pointer; color: var(--rail-blue); }
 }
 .tray-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tool, .plain {
+  white-space: nowrap;
   background: #4b6a6c; color: var(--bench-ink); padding: 6px 12px; border-color: #5f7f81;
 }
 .tool:hover, .plain:hover:not(:disabled) { background: #577779; }

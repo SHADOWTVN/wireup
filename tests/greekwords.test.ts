@@ -21,6 +21,9 @@ const ALLOWED = new Set([
   // The simple computer board's signal names, as printed on it.
   ...CONTROL_INPUTS, ...DATAPATH_DISPLAYS, ...CONTROL_RIBBON.flatMap((r) => [r.signal, ...r.pin.split('_')]), 'ck', 'ExtBus',
 ]);
+/** English function words the chip buttons keep, allowed only in those button labels. */
+const CHIP_BUTTON_KEYS = new Set(['tool.ic4511', 'tool.ic74283', 'tool.ic74573', 'tool.ic74574', 'tool.ic74257', 'tool.ic62256']);
+const CHIP_BUTTON_WORDS = new Set(['adder', 'latch', 'mux']);
 /** Names rather than words: with a digit (U1, DB7, M3.C12, 74HC08, 3Fh, FFh), one letter (Q, a), or short capitals (OE, CLK, R/W, AND). */
 const isName = (w: string) => /\d/.test(w) || /^[A-Za-z]$/.test(w) || /^[A-Z][A-Z/]{0,4}$/.test(w) || /^[0-9A-F]+h$/.test(w) || /Error$/.test(w);
 
@@ -43,7 +46,7 @@ describe('Greek texts follow the fixed terms', () => {
     for (const { key, texts } of GREEK)
       for (const text of texts)
         for (const w of text.match(/[0-9A-Za-z][0-9A-Za-z’'/-]*/g) ?? [])
-          if (/[A-Za-z]/.test(w) && !ALLOWED.has(w) && !isName(w.replace(/[-/’']+$/, ''))) stray.push(`${key}: ${w}`);
+          if (/[A-Za-z]/.test(w) && !ALLOWED.has(w) && !(CHIP_BUTTON_KEYS.has(key) && CHIP_BUTTON_WORDS.has(w)) && !isName(w.replace(/[-/’']+$/, ''))) stray.push(`${key}: ${w}`);
     expect(stray).toEqual([]);
   });
 });

@@ -157,15 +157,17 @@ describe('the card content', () => {
 });
 
 describe('opening and closing', () => {
-  it('opens on a double-click on a chip, but not while placing and not on other parts', () => {
-    expect(doubleClickAction({ onCorner: false, partType: 'ic7408', placing: false })).toBe('open-card');
-    expect(doubleClickAction({ onCorner: false, partType: 'ic7408', placing: true })).toBeNull();
-    expect(doubleClickAction({ onCorner: false, partType: 'led', placing: false })).toBeNull();
-    expect(doubleClickAction({ onCorner: false, partType: null, placing: false })).toBeNull();
+  // With a part tool chosen but no click pending, the double-click still opens the card: only a first click or a move
+  // under way (midPlacement) turns it off. The active tool is not an input.
+  it('opens on a double-click on a chip, but not while a placement or move is under way and not on a wire', () => {
+    expect(doubleClickAction({ onCorner: false, partType: 'ic7408', midPlacement: false })).toBe('open-card');
+    expect(doubleClickAction({ onCorner: false, partType: 'ic7408', midPlacement: true })).toBeNull();
+    expect(doubleClickAction({ onCorner: false, partType: 'wire', midPlacement: false })).toBeNull();
+    expect(doubleClickAction({ onCorner: false, partType: null, midPlacement: false })).toBeNull();
   });
 
   it('keeps the old double-click on a wire corner (remove the corner)', () => {
-    expect(doubleClickAction({ onCorner: true, partType: 'wire', placing: false })).toBe('remove-corner');
+    expect(doubleClickAction({ onCorner: true, partType: 'wire', midPlacement: false })).toBe('remove-corner');
   });
 
   it('opens with Enter on the selected chip, closes with Escape, and keeps keys from the board while open', () => {
@@ -179,10 +181,12 @@ describe('opening and closing', () => {
     expect(cardKeyAction({ key: 'Tab', cardOpen: true, selectedIsChip: true, focus: 'button' })).toBeNull();
   });
 
-  it('only chips have a card', () => {
+  it('chips have a card, and so does an LED; a wire does not', () => {
     const c = freshCircuit();
     const led = c.addPart('led', { anode: 'M2.A1', cathode: 'M2.A3' });
-    expect(hasCard(led)).toBe(false);
+    const wire = c.addPart('wire', { end1: 'M2.B1', end2: 'M2.B3' });
+    expect(hasCard(led)).toBe(true);
+    expect(hasCard(wire)).toBe(false);
     expect(hasCard(poweredChip('ic7408').chip)).toBe(true);
   });
 });

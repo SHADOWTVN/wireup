@@ -217,8 +217,12 @@ export function pinKind(role: PinRole | undefined): PinKind {
   }
 }
 
+/** Which kind of body a part has, for the messages about holes under it. */
+export type BodyKind = 'chip' | 'relay' | 'switch';
+
 export type PlacementProblem =
-  | { code: 'dip-row'; pin: number; upper: string; lower: string; wide: boolean }
+  /** `hole` is the clicked hole; `row` its row (null on a power strip); a wide chip's body covers rows `from` to `to`. */
+  | { code: 'dip-row'; pin: number; upper: string; lower: string; wide: boolean; hole: string; row: string | null; columns: number; from: string; to: string }
   | { code: 'dip-off-board'; columns: number }
   | { code: 'dip-mismatch'; pin: number; upper: string; lower: string }
   | { code: 'relay-row'; upper: string; lower: string }
@@ -232,9 +236,9 @@ export type PlacementProblem =
   | { code: 'same-hole' }
   | { code: 'hole-fixed'; hole: string; occupant: Occupancy }
   | { code: 'hole-taken'; hole: string }
-  | { code: 'under-chip'; hole: string; number: string }
-  | { code: 'covers-fixed'; hole: string; occupant: Occupancy }
-  | { code: 'covers-taken'; hole: string }
+  | { code: 'under-body'; hole: string; body: BodyKind; number: string }
+  | { code: 'covers-fixed'; hole: string; occupant: Occupancy; body: BodyKind }
+  | { code: 'covers-taken'; hole: string; body: BodyKind }
   | { code: 'bends-not-list' }
   | { code: 'bend-no-hole'; hole: string }
   | { code: 'no-such-part'; id: string };

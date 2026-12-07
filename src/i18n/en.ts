@@ -3,7 +3,7 @@ import type { Occupancy } from '../board/breadboard';
 import { ioSignalInfo, setupContents, type IoSetup, type IoSignalInfo } from '../board/ioboard';
 import type { StepWhat } from '../circuit/history';
 import type { PartRef } from '../circuit/labels';
-import type { ComponentType, PinBit, PinRole } from '../components/catalog';
+import type { BodyKind, ComponentType, PinBit, PinRole } from '../components/catalog';
 import type { Source } from '../explain/checks';
 import type { Commentary, Fact, OnNet, PinThing } from '../explain/commentary';
 import type { Driver } from '../sim/bench';
@@ -19,6 +19,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const whenOn = (off: boolean | undefined, now: string, later: string) => (off ? `With the power off: when you switch it on, ${later}` : now);
 /** Pin words with a comma of their own get a closing comma before the verb. */
 const closed = (s: string) => (/,[^)]*$/.test(s) ? `${s},` : s);
+const bodyNoun = (body: BodyKind) => (body === 'chip' ? 'chip' : body === 'relay' ? 'relay' : 'push-button switch');
 const setupName = (setup: IoSetup): string => (setup === 'three-cables' ? 'Keypad + hex display' : setup === 'computer-board' ? 'Simple computer board' : 'Switches + LEDs');
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const setupDetail = (setup: IoSetup) => {
@@ -81,6 +82,7 @@ export const en = {
 
   // The parts tray
   'tray.aria': 'Parts and tools',
+  'tray.cardNote': 'Double-click a part on the board for its info card.',
   'tray.colour': 'Colour',
   'tray.wireColour': 'Wire colour',
   'tray.ledColour': 'LED colour',
@@ -180,9 +182,9 @@ export const en = {
   'driver.chip': (p: Extract<Driver, { kind: 'chip' }>) => `${p.chip} output pin ${p.pin}`,
 
   // Why a part cannot go somewhere
-  'problem.dip-row': (p: { pin: number; upper: string; lower: string; wide: boolean }) =>
+  'problem.dip-row': (p: { pin: number; upper: string; lower: string; wide: boolean; hole: string; row: string | null; columns: number; from: string; to: string }) =>
     p.wide
-      ? `This chip is wide: click the hole for its upper-left pin (pin ${p.pin}) in row ${p.upper}, so its lower pins land in row ${p.lower}, across the central channel.`
+      ? `${p.row ? `Hole ${p.hole} is in row ${p.row}.` : `Hole ${p.hole} is on a power strip.`} This chip is wide: its upper-left pin (pin ${p.pin}) goes in row ${p.upper} and its lower pins in row ${p.lower}, across the central channel, so its body covers rows ${p.from} to ${p.to} over ${p.columns} columns.`
       : `Click the hole for the chip’s upper-left pin (pin ${p.pin}) in row ${p.upper}, just above the central channel, so the chip straddles it.`,
   'problem.dip-off-board': (p: { columns: number }) => `The chip would go off the board: it needs ${p.columns} columns from the clicked hole to the right.`,
   'problem.dip-mismatch': (p: { pin: number; upper: string; lower: string }) =>
@@ -205,9 +207,9 @@ export const en = {
   'problem.same-hole': 'Both ends cannot go into the same hole.',
   'problem.hole-fixed': (p: { hole: string; occupant: Occupancy }, f: Fmt) => `Hole ${p.hole} holds ${f.occupant(p.occupant)}.`,
   'problem.hole-taken': (p: { hole: string }) => `Hole ${p.hole} already has a lead in it.`,
-  'problem.under-chip': (p: { hole: string; number: string }) => `Hole ${p.hole} is under the body of a ${p.number} chip.`,
-  'problem.covers-fixed': (p: { hole: string; occupant: Occupancy }, f: Fmt) => `The chip would cover hole ${p.hole}, which holds ${f.occupant(p.occupant)}.`,
-  'problem.covers-taken': (p: { hole: string }) => `The chip would cover hole ${p.hole}, which already has a lead in it.`,
+  'problem.under-body': (p: { hole: string; body: BodyKind; number: string }) => `Hole ${p.hole} is under the body of ${p.body === 'chip' ? `a ${p.number} chip` : p.body === 'relay' ? 'a relay' : 'a push-button switch'}.`,
+  'problem.covers-fixed': (p: { hole: string; occupant: Occupancy; body: BodyKind }, f: Fmt) => `The ${bodyNoun(p.body)} would cover hole ${p.hole}, which holds ${f.occupant(p.occupant)}.`,
+  'problem.covers-taken': (p: { hole: string; body: BodyKind }) => `The ${bodyNoun(p.body)} would cover hole ${p.hole}, which already has a lead in it.`,
   'problem.bends-not-list': 'A wire’s bends must be a list of hole positions.',
   'problem.bend-no-hole': (p: { hole: string }) => `A wire cannot bend at ${p.hole}: there is no such hole.`,
   'problem.no-such-part': (p: { id: string }) => `There is no part ${p.id}.`,
@@ -421,6 +423,33 @@ export const en = {
   'rcard.value.pullInDelay': 'Pull-in delay',
   'rcard.value.dropOutDelay': 'Drop-out delay',
   'rcard.nowTitle': 'Now',
+  // The LED, push-button switch and resistor cards
+  'pcard.pinsTitle': 'Pins',
+  'pcard.col.role': 'What it is',
+  'pcard.factsTitle': 'How it works',
+  'pcard.exampleValues': 'Example values',
+  'pcard.valueTitle': 'Value',
+  'pcard.nowTitle': 'Now',
+  'pcard.off': 'The power supply is off.',
+  'pcard.led.does': 'A light-emitting diode: it lights when enough current flows through it, from the anode to the cathode.',
+  'pcard.led.anode': 'anode (+)',
+  'pcard.led.cathode': 'cathode (−)',
+  'pcard.led.fact.direction': 'Current flows through it only from the anode to the cathode. The other way round, none flows and it stays off.',
+  'pcard.led.value.lights': 'Lights from',
+  'pcard.led.value.overloaded': 'Overloaded above',
+  'pcard.led.valuesNote': 'Illustrative values, not from a datasheet: a real LED’s values differ.',
+  'pcard.sw.does': 'A push-button switch with three pins. It changes over when it is pressed.',
+  'pcard.sw.fact.contacts': 'Released, COM is connected to pin 0. Pressed, COM is connected to pin 1.',
+  'pcard.sw.fact.held': 'It is pressed only while it is held down. Shift+click keeps it held down until it is clicked again.',
+  'pcard.sw.now.released': 'Released: COM is connected to pin 0.',
+  'pcard.sw.now.pressed': 'Pressed: COM is connected to pin 1.',
+  'pcard.sw.now.held': 'Held down (taped): COM is connected to pin 1.',
+  'pcard.res.does': 'A resistor with two leads. It limits the current that flows through it.',
+  'pcard.res.fact.direction': 'It has no direction: the current through it is the same whichever way it flows.',
+  'pcard.res.fact.oneValue': (p: { ohms: number }, f: Fmt) => `WireUp has one resistor value: ${f.num(p.ohms)} Ω.`,
+  'pcard.res.value.resistance': 'Resistance',
+  'pcard.res.now': (p: { mA: number }, f: Fmt) => `Current: ${f.num(p.mA, 1)} mA.`,
+  'pcard.res.noCurrent': 'No current flows through it.',
   'hex.pinsTitle': 'Inputs',
   'hex.col.hole': 'Breadboard',
   'hex.col.role': 'What it does',
@@ -587,7 +616,7 @@ export const en = {
   'guide.power.2': 'The I/O board brings switches, LEDs, a keypad and displays to the top rows of module 1 through ribbon cables. Choose its setup on the I/O board: “Switches + LEDs” (8 switches, 8 LEDs and the 7-segment display), “Keypad + hex display” (keypad, switches M to D, LEDs 0–7 and the hex display), or “Simple computer board” (the board’s control ribbon, switches M to D and LEDs 0–7; the keypad drives the board’s ExtBus). Point at a setup’s button to see what it brings.',
   'guide.more.title': 'When you need more',
   'guide.more.1': 'Warnings lists electrical mistakes, the most serious first, and shows how many there are on its title; click one to outline its parts. Connections says, after each change, what a wire or part now touches. Click a title, such as Connections, to open or close it.',
-  'guide.more.2': 'Double-click a chip, a relay or the hex display for its card: what it does, its pins, and what is happening now.',
+  'guide.more.2': 'Double-click a chip, a relay, an LED, a push-button switch or a resistor on the board, with any tool, or press Enter on a selected one, for its card: what it does, its pins, and what is happening now. The hex display opens the same way.',
   'guide.more.3': 'Your board is saved in this browser as you work. Press ? at the top of the page to see this guide again.',
   // The chip card
   'card.close': 'Close',

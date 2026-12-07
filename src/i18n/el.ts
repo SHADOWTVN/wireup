@@ -1,6 +1,6 @@
 /** Greek screen text: the same keys and value shapes as en.ts. */
 import { ioSignalInfo, setupContents, type IoSetup } from '../board/ioboard';
-import type { ComponentType, PinRole } from '../components/catalog';
+import type { BodyKind, ComponentType, PinRole } from '../components/catalog';
 import type { StepWhat } from '../circuit/history';
 import type { PartRef } from '../circuit/labels';
 import type { OnNet } from '../explain/commentary';
@@ -15,6 +15,8 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const whenOn = (off: boolean | undefined, now: string, later: string) => (off ? `Με κλειστή τροφοδοσία: όταν την ανάψεις, ${later}` : now);
 /** Pin words with a comma of their own get a closing comma before the verb. */
 const closed = (s: string) => (/,[^)]*$/.test(s) ? `${s},` : s);
+const bodyThe = (body: BodyKind) => (body === 'chip' ? 'Το ολοκληρωμένο' : body === 'relay' ? 'Το ρελέ' : 'Ο διακόπτης');
+const bodyOf = (body: BodyKind) => (body === 'chip' ? 'ενός ολοκληρωμένου' : body === 'relay' ? 'ενός ρελέ' : 'ενός διακόπτη');
 const setupName = (setup: IoSetup): string => (setup === 'three-cables' ? 'Πληκτρολόγιο + δεκαεξαδική οθόνη' : setup === 'computer-board' ? 'Πλακέτα απλού υπολογιστή' : 'Διακόπτες + LED');
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} και ${xs[xs.length - 1]}`);
 const setupDetail = (setup: IoSetup) => {
@@ -78,6 +80,7 @@ export const el: typeof en = {
     `Το κύκλωμά σου από την προηγούμενη φορά δεν μπόρεσε να φορτωθεί: ${f.storage(p.problem)} Φυλάχτηκε στον browser, αλλά το WireUp δεν μπορεί να το ανοίξει. Φυλάγεται μόνο το τελευταίο κύκλωμα που δεν μπόρεσε να φορτωθεί. Ξεκινάς με άδειο breadboard.`,
   // Η θήκη εξαρτημάτων
   'tray.aria': 'Εξαρτήματα και εργαλεία',
+  'tray.cardNote': 'Διπλό κλικ σε ένα εξάρτημα στο breadboard για την κάρτα πληροφοριών του.',
   'tray.colour': 'Χρώμα',
   'tray.wireColour': 'Χρώμα καλωδίου',
   'tray.ledColour': 'Χρώμα LED',
@@ -177,7 +180,7 @@ export const el: typeof en = {
   // Γιατί ένα εξάρτημα δεν μπαίνει κάπου
   'problem.dip-row': (p) =>
     p.wide
-      ? `Αυτό το ολοκληρωμένο είναι φαρδύ: κάνε κλικ στην τρύπα για τον πάνω αριστερό ακροδέκτη του (ακροδέκτης ${p.pin}) στη σειρά ${p.upper}, ώστε οι κάτω ακροδέκτες να πέσουν στη σειρά ${p.lower}, στην άλλη πλευρά του κεντρικού αυλακιού.`
+      ? `${p.row ? `Η τρύπα ${p.hole} είναι στη σειρά ${p.row}.` : `Η τρύπα ${p.hole} είναι σε ράγα τροφοδοσίας.`} Αυτό το ολοκληρωμένο είναι φαρδύ: ο πάνω αριστερός ακροδέκτης του (ακροδέκτης ${p.pin}) μπαίνει στη σειρά ${p.upper} και οι κάτω ακροδέκτες του στη σειρά ${p.lower}, στην άλλη πλευρά του κεντρικού αυλακιού, άρα το σώμα του καλύπτει τις σειρές ${p.from} έως ${p.to} σε ${p.columns} στήλες.`
       : `Κάνε κλικ στην τρύπα για τον πάνω αριστερό ακροδέκτη του ολοκληρωμένου (ακροδέκτης ${p.pin}) στη σειρά ${p.upper}, ακριβώς πάνω από το κεντρικό αυλάκι, ώστε το ολοκληρωμένο να το γεφυρώνει.`,
   'problem.dip-off-board': (p) => `Το ολοκληρωμένο θα έβγαινε έξω από το breadboard: χρειάζεται ${p.columns} στήλες δεξιά από την τρύπα που διάλεξες.`,
   'problem.dip-mismatch': (p) =>
@@ -200,9 +203,9 @@ export const el: typeof en = {
   'problem.same-hole': 'Τα δύο άκρα δεν μπορούν να μπουν στην ίδια τρύπα.',
   'problem.hole-fixed': (p, f) => `Στην τρύπα ${p.hole} υπάρχει ${f.occupant(p.occupant)}.`,
   'problem.hole-taken': (p) => `Στην τρύπα ${p.hole} υπάρχει ήδη ακροδέκτης.`,
-  'problem.under-chip': (p) => `Η τρύπα ${p.hole} είναι κάτω από το σώμα ενός ολοκληρωμένου ${p.number}.`,
-  'problem.covers-fixed': (p, f) => `Το ολοκληρωμένο θα κάλυπτε την τρύπα ${p.hole}, όπου υπάρχει ${f.occupant(p.occupant)}.`,
-  'problem.covers-taken': (p) => `Το ολοκληρωμένο θα κάλυπτε την τρύπα ${p.hole}, όπου υπάρχει ήδη ακροδέκτης.`,
+  'problem.under-body': (p) => `Η τρύπα ${p.hole} είναι κάτω από το σώμα ${bodyOf(p.body)}${p.body === 'chip' ? ` ${p.number}` : ''}.`,
+  'problem.covers-fixed': (p, f) => `${bodyThe(p.body)} θα κάλυπτε την τρύπα ${p.hole}, όπου υπάρχει ${f.occupant(p.occupant)}.`,
+  'problem.covers-taken': (p) => `${bodyThe(p.body)} θα κάλυπτε την τρύπα ${p.hole}, όπου υπάρχει ήδη ακροδέκτης.`,
   'problem.bends-not-list': 'Οι γωνίες ενός καλωδίου πρέπει να είναι λίστα από θέσεις τρυπών.',
   'problem.bend-no-hole': (p) => `Το καλώδιο δεν μπορεί να στρίψει στο ${p.hole}: δεν υπάρχει τέτοια τρύπα.`,
   'problem.no-such-part': (p) => `Δεν υπάρχει εξάρτημα ${p.id}.`,
@@ -418,6 +421,33 @@ export const el: typeof en = {
   'rcard.value.pullInDelay': 'Καθυστέρηση ενεργοποίησης',
   'rcard.value.dropOutDelay': 'Καθυστέρηση αδρανοποίησης',
   'rcard.nowTitle': 'Τώρα',
+  // Οι κάρτες του LED, του διακόπτη και της αντίστασης
+  'pcard.pinsTitle': 'Ακροδέκτες',
+  'pcard.col.role': 'Τι είναι',
+  'pcard.factsTitle': 'Πώς λειτουργεί',
+  'pcard.exampleValues': 'Ενδεικτικές τιμές',
+  'pcard.valueTitle': 'Τιμή',
+  'pcard.nowTitle': 'Τώρα',
+  'pcard.off': 'Η τροφοδοσία είναι κλειστή.',
+  'pcard.led.does': 'Ένα LED: ανάβει όταν περνά αρκετό ρεύμα από την άνοδο προς την κάθοδο.',
+  'pcard.led.anode': 'άνοδος (+)',
+  'pcard.led.cathode': 'κάθοδος (−)',
+  'pcard.led.fact.direction': 'Το ρεύμα περνά από το LED μόνο από την άνοδο προς την κάθοδο. Αν είναι τοποθετημένο ανάποδα, δεν περνά ρεύμα και μένει σβηστό.',
+  'pcard.led.value.lights': 'Ανάβει από',
+  'pcard.led.value.overloaded': 'Υπερφορτωμένο πάνω από',
+  'pcard.led.valuesNote': 'Ενδεικτικές τιμές, όχι από datasheet: οι τιμές ενός πραγματικού LED διαφέρουν.',
+  'pcard.sw.does': 'Ένας διακόπτης με τρεις ακροδέκτες. Αλλάζει σύνδεση όταν πατιέται.',
+  'pcard.sw.fact.contacts': 'Ελεύθερος, ο COM συνδέεται με τον ακροδέκτη 0. Πατημένος, ο COM συνδέεται με τον ακροδέκτη 1.',
+  'pcard.sw.fact.held': 'Είναι πατημένος μόνο όσο τον κρατάς πατημένο. Με Shift+κλικ μένει πατημένος μέχρι να κάνεις ξανά κλικ πάνω του.',
+  'pcard.sw.now.released': 'Ελεύθερος: ο COM συνδέεται με τον ακροδέκτη 0.',
+  'pcard.sw.now.pressed': 'Πατημένος: ο COM συνδέεται με τον ακροδέκτη 1.',
+  'pcard.sw.now.held': 'Κρατιέται πατημένος (με ταινία): ο COM συνδέεται με τον ακροδέκτη 1.',
+  'pcard.res.does': 'Μια αντίσταση με δύο ακροδέκτες. Περιορίζει το ρεύμα που περνά μέσα από αυτή.',
+  'pcard.res.fact.direction': 'Η αντίσταση δεν έχει φορά: το ρεύμα περνά το ίδιο προς όποια κατεύθυνση κι αν ρέει.',
+  'pcard.res.fact.oneValue': (p, f) => `Το WireUp έχει μία τιμή αντίστασης: ${f.num(p.ohms)} Ω.`,
+  'pcard.res.value.resistance': 'Αντίσταση',
+  'pcard.res.now': (p, f) => `Ρεύμα: ${f.num(p.mA, 1)} mA.`,
+  'pcard.res.noCurrent': 'Δεν περνά ρεύμα από αυτή.',
   'hex.pinsTitle': 'Είσοδοι',
   'hex.col.hole': 'Breadboard',
   'hex.col.role': 'Τι κάνει',
@@ -576,7 +606,7 @@ export const el: typeof en = {
   'guide.power.2': 'Η πλακέτα Ε/Ε φέρνει διακόπτες, LED, πληκτρολόγιο και οθόνες στις πάνω σειρές της ενότητας 1 μέσω καλωδιοταινιών. Διάλεξε τη συνδεσμολογία της πάνω στην πλακέτα Ε/Ε: «Διακόπτες + LED» (8 διακόπτες, 8 LED και οθόνη 7 τμημάτων), «Πληκτρολόγιο + δεκαεξαδική οθόνη» (πληκτρολόγιο, διακόπτες M έως D, LED 0–7 και δεκαεξαδική οθόνη) ή «Πλακέτα απλού υπολογιστή» (η καλωδιοταινία ελέγχου της πλακέτας, διακόπτες M έως D και LED 0–7· το πληκτρολόγιο οδηγεί το ExtBus της πλακέτας). Δείξε το κουμπί μιας συνδεσμολογίας για να δεις τι φέρνει.',
   'guide.more.title': 'Όταν χρειάζεσαι κάτι παραπάνω',
   'guide.more.1': 'Οι Προειδοποιήσεις δείχνουν ηλεκτρικά λάθη, πρώτα τα πιο σοβαρά, και ο τίτλος τους δείχνει πόσα είναι· κάνε κλικ σε μία για να τονιστούν τα εξαρτήματά της. Οι Συνδέσεις λένε, μετά από κάθε αλλαγή, τι ακουμπά τώρα ένα καλώδιο ή εξάρτημα. Κάνε κλικ σε έναν τίτλο, όπως «Συνδέσεις», για να ανοίξει ή να κλείσει.',
-  'guide.more.2': 'Κάνε διπλό κλικ σε ένα ολοκληρωμένο, σε ένα ρελέ ή στη δεκαεξαδική οθόνη για την κάρτα του: τι κάνει, οι ακροδέκτες του και τι συμβαίνει τώρα.',
+  'guide.more.2': 'Κάνε διπλό κλικ σε ένα ολοκληρωμένο, ένα ρελέ, ένα LED, έναν διακόπτη, μια αντίσταση στο breadboard, με οποιοδήποτε εργαλείο, ή πάτα Enter σε ένα επιλεγμένο, για την κάρτα τους: τι κάνουν, οι ακροδέκτες τους και τι συμβαίνει τώρα. Η δεκαεξαδική οθόνη ανοίγει με τον ίδιο τρόπο.',
   'guide.more.3': 'Το breadboard σου αποθηκεύεται σε αυτόν τον browser καθώς δουλεύεις. Πάτα το ? στην κορυφή της σελίδας για να δεις ξανά αυτόν τον οδηγό.',
   // Η κάρτα ολοκληρωμένου
   'card.close': 'Κλείσιμο',

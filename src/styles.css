@@ -128,6 +128,7 @@ summary { cursor: pointer; color: var(--rail-blue); }
   padding: 10px;
 }
 .board-svg { display: block; width: 100%; height: auto; }
+.tray-note { margin: 6px 2px 0; font-size: 0.9em; color: var(--bench-ink); max-width: 90ch; }
 .hover-info { min-height: 3em; margin: 8px 2px 0; color: var(--bench-ink); max-width: 90ch; }
 /* SVG board parts */
 .bb-body { fill: var(--board); stroke: var(--board-edge); stroke-width: 0.8; }
@@ -142,7 +143,7 @@ summary { cursor: pointer; color: var(--rail-blue); }
 .hole { fill: var(--hole); stroke: #bdb6a2; stroke-width: 0.5; cursor: pointer; }
 .hole:hover { fill: #000; stroke: #d99e00; stroke-width: 1.2; }
 .board-svg.is-placing .hole { cursor: crosshair; }
-.board-svg.is-placing .layer-parts { pointer-events: none; }
+.board-svg.is-mid .layer-parts { pointer-events: none; }
 .layer-highlight, .layer-preview, .layer-fixed { pointer-events: none; }
 .strip-highlight { fill: rgba(255, 210, 63, 0.24); stroke: #d99e00; stroke-width: 1; }
 .preview-start { fill: none; stroke: var(--amber); stroke-width: 1.4; }

@@ -53,6 +53,8 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
 
   const selected = selectedId ? circuit.getPart(selectedId) ?? null : null;
   const placing = pending !== null || tool !== 'select';
+  /** A first click or a move is under way. */
+  const midPlacement = pending !== null;
   // The real-bench reminder.
   const reminderRef = useRef<PowerReminder>(powerReminder());
   useEffect(() => reminderRef.current.power(powerOn), [powerOn]);
@@ -166,6 +168,7 @@ export function useEditor({ circuit, powerOn, changed, say, io, comment }: Edito
     selectedId,
     setSelectedId,
     placing,
+    midPlacement,
     chooseTool,
     removePart,
     toggleHold,

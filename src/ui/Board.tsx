@@ -4,7 +4,7 @@ import type { Part } from '../components/catalog';
 import type { BenchResult } from '../sim/bench';
 import { t } from '../i18n';
 import { bendTarget, type BendTarget } from './editor';
-import { doubleClickAction } from './chipCardContent';
+import { doubleClickAction, partClickAction } from './chipCardContent';
 import { numbersOverRibbons, type ConnectorDrawing } from './ioLayout';
 import type { Layout, Point } from './layout';
 import { drawingOrder } from './order';
@@ -100,6 +100,8 @@ export interface BoardProps {
   zoom: number;
   /** Clicks go to holes, not parts. */
   placing: boolean;
+  /** A first click or a move is under way. */
+  midPlacement: boolean;
   preview: Preview | null;
   onHoverHole(holeId: string | null): void;
   onClickHole(holeId: string, shiftKey: boolean): void;
@@ -117,10 +119,23 @@ export interface BoardProps {
 }
 
 export function Board(props: BoardProps) {
-  const { layout, parts, result, highlight, selectedId, zoom, placing, preview, ariaLabel } = props;
+  const { layout, parts, result, highlight, selectedId, zoom, placing, midPlacement, preview, ariaLabel } = props;
   const P = layout.pitch;
   const svgRef = useRef<SVGSVGElement | null>(null);
   const target = (e: MouseEvent | PointerEvent) => e.target as Element;
+
+  /** The hole under the pointer; with a tool active and nothing pending, parts take the pointer, so look beneath them. */
+  const partTypeAt = (e: MouseEvent | PointerEvent): string | null => {
+    const id = target(e).closest('[data-part]')?.getAttribute('data-part');
+    return id ? parts.find((p) => p.id === id)?.type ?? null : null;
+  };
+  const holeAt = (e: MouseEvent | PointerEvent): string | null => {
+    const direct = target(e).getAttribute('data-hole');
+    if (direct || !placing || midPlacement) return direct;
+    if (partClickAction({ placing, midPlacement, partType: partTypeAt(e) }) === 'ignore') return null;
+    const hit = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.hasAttribute('data-hole'));
+    return hit?.getAttribute('data-hole') ?? null;
+  };
 
   const toBoard = (e: MouseEvent): Point | null => {
     const svg = svgRef.current;
@@ -195,19 +210,23 @@ export function Board(props: BoardProps) {
     <svg
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       ref={svgRef}
-      className={`board-svg${placing ? ' is-placing' : ''}`}
+      className={`board-svg${placing ? ' is-placing' : ''}${midPlacement ? ' is-mid' : ''}`}
       style={{ width: `${zoom * 100}%` }}
       role="img"
       aria-label={ariaLabel}
       // Focusable, so keys reach the board.
       tabIndex={0}
       onMouseOver={(e: MouseEvent) => {
-        const id = target(e).getAttribute('data-hole');
+        const id = holeAt(e);
         if (id) props.onHoverHole(id);
       }}
       onMouseLeave={() => props.onHoverHole(null)}
       onPointerLeave={(e: PointerEvent) => props.onHintMove(e, null)}
       onMouseMove={(e: MouseEvent) => {
+        if (placing && !midPlacement && !target(e).hasAttribute('data-hole')) {
+          const id = holeAt(e);
+          if (id) props.onHoverHole(id);
+        }
         if (!preview) return;
         const p = toBoard(e);
         if (p) props.onPointerMoveBoard(p);
@@ -243,14 +262,16 @@ export function Board(props: BoardProps) {
         const corner = target(e).closest('[data-corner]');
         const partId = target(e).closest('[data-part]')?.getAttribute('data-part') ?? null;
         const partType = partId ? parts.find((p) => p.id === partId)?.type ?? null : null;
-        const action = doubleClickAction({ onCorner: !!(corner && selectedWire), partType, placing });
+        const action = doubleClickAction({ onCorner: !!(corner && selectedWire), partType, midPlacement });
         if (action === 'remove-corner' && corner && selectedWire) props.onDoubleClickCorner(selectedWire.id, Number(corner.getAttribute('data-corner')));
         else if (action === 'open-card' && partId) props.onDoubleClickCard(partId);
       }}
       onClick={(e: MouseEvent) => {
-        const partEl = placing ? null : target(e).closest('[data-part]');
-        if (partEl) return props.onClickPart(partEl.getAttribute('data-part') as string);
-        const id = target(e).getAttribute('data-hole');
+        const partEl = target(e).closest('[data-part]');
+        const what = partClickAction({ placing, midPlacement, partType: partTypeAt(e) });
+        if (what === 'ignore') return;
+        if (what === 'select-part' && partEl) return props.onClickPart(partEl.getAttribute('data-part') as string);
+        const id = holeAt(e);
         if (id) props.onClickHole(id, e.shiftKey);
       }}
     >

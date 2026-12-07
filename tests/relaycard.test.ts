@@ -123,17 +123,17 @@ describe('it never says what to connect', () => {
 });
 
 describe('which parts have a card', () => {
-  const IDLE = { placing: false, dragging: false, cardOpen: false };
-  it('chips and the relay; not wires, resistors, LEDs or push-button switches', () => {
+  const IDLE = { midPlacement: false, dragging: false, cardOpen: false };
+  it('chips and the relay, and (see partcards.test.ts) the LED, push-button switch and resistor; not wires', () => {
     for (const type of ['relay', 'ic7408', 'ic62256'] as ComponentType[]) {
       expect(typeHasCard(type), type).toBe(true);
       expect(hintOffered({ kind: 'part', type }, IDLE), type).toBe(true);
-      expect(doubleClickAction({ onCorner: false, partType: type, placing: false }), type).toBe('open-card');
+      expect(doubleClickAction({ onCorner: false, partType: type, midPlacement: false }), type).toBe('open-card');
     }
-    for (const type of ['wire', 'resistor', 'led', 'microswitch'] as ComponentType[]) {
+    for (const type of ['wire'] as ComponentType[]) {
       expect(typeHasCard(type), type).toBe(false);
       expect(hintOffered({ kind: 'part', type }, IDLE), type).toBe(false);
-      expect(doubleClickAction({ onCorner: false, partType: type, placing: false }), type).toBeNull();
+      expect(doubleClickAction({ onCorner: false, partType: type, midPlacement: false }), type).toBeNull();
     }
   });
 

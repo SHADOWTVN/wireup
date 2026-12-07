@@ -28,7 +28,11 @@ function dipPins(upperLeft: string, board: Breadboard, pinsPerSide: number, wide
   const h = board.getHole(upperLeft);
   const { lower, upper } = dipRows(wide);
   if (!h || h.kind !== 'terminal' || h.row !== upper) {
-    return { status: 'error', problem: { code: 'dip-row', pin: n, upper, lower, wide } };
+    const between = rowsBetween(upper, lower);
+    return {
+      status: 'error',
+      problem: { code: 'dip-row', pin: n, upper, lower, wide, hole: upperLeft, row: h?.kind === 'terminal' ? h.row : null, columns: pinsPerSide, from: between[0] ?? upper, to: between[between.length - 1] ?? lower },
+    };
   }
   if (h.col + pinsPerSide - 1 > board.config.columns) {
     return { status: 'error', problem: { code: 'dip-off-board', columns: pinsPerSide } };
@@ -39,16 +43,43 @@ function dipPins(upperLeft: string, board: Breadboard, pinsPerSide: number, wide
   return { status: 'ok', pins };
 }
 
+/** The rows strictly between two rows. */
+function rowsBetween(upper: string, lower: string): string[] {
+  const rows = [...TOP_ROWS, ...BOTTOM_ROWS] as string[];
+  return rows.slice(rows.indexOf(upper) + 1, rows.indexOf(lower));
+}
+
+/** The holes under a part's body, besides its own leads: a wide chip, a relay, and a switch's middle holes. */
 export function coveredHoles(type: ComponentType, pins: Record<string, string>, board: Breadboard): string[] {
   const def = getType(type);
-  if (def.footprint.kind !== 'dip' || !def.footprint.wide) return [];
-  const first = board.getHole(pins['1']);
-  if (!first || first.kind !== 'terminal') return [];
-  const rows = [...TOP_ROWS, ...BOTTOM_ROWS] as string[];
-  const { lower, upper } = dipRows(true);
-  const between = rows.slice(rows.indexOf(upper) + 1, rows.indexOf(lower));
   const out: string[] = [];
-  for (let k = 0; k < def.footprint.pinsPerSide; k++) for (const row of between) out.push(`M${first.module}.${row}${first.col + k}`);
+  if (def.footprint.kind === 'dip' && def.footprint.wide) {
+    const first = board.getHole(pins['1']);
+    if (!first || first.kind !== 'terminal') return [];
+    const { lower, upper } = dipRows(true);
+    for (let k = 0; k < def.footprint.pinsPerSide; k++) for (const row of rowsBetween(upper, lower)) out.push(`M${first.module}.${row}${first.col + k}`);
+  } else if (def.footprint.kind === 'relay') {
+    const first = board.getHole(pins.coilE);
+    if (!first || first.kind !== 'terminal') return [];
+    const own = new Set(def.pins.map((p) => pins[p]));
+    for (const row of [TOP_ROWS[TOP_ROWS.length - 1], BOTTOM_ROWS[0]]) {
+      for (let k = 0; k <= 10; k++) {
+        const id = `M${first.module}.${row}${first.col + k}`;
+        if (!own.has(id)) out.push(id);
+      }
+    }
+  } else if (def.footprint.kind === 'line') {
+    const s = def.footprint.spacing;
+    for (let i = 1; i < def.pins.length; i++) {
+      const [a, b] = [pins[def.pins[i - 1]], pins[def.pins[i]]];
+      const dir = DIRECTIONS.find(([dr, dc]) => board.stepHole(a, dr * s, dc * s) === b);
+      if (!dir) continue;
+      for (let k = 1; k < s; k++) {
+        const hole = board.stepHole(a, dir[0] * k, dir[1] * k);
+        if (hole) out.push(hole);
+      }
+    }
+  }
   return out;
 }
 

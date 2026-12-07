@@ -16,6 +16,8 @@ import { memoriesFromSave, type Memories } from './storage/format';
 import type { SwitchValues } from './board/ioboard';
 import { ChipCard } from './ui/ChipCard';
 import { RelayCard } from './ui/RelayCard';
+import { PartCard } from './ui/PartCard';
+import { hasSimpleCard } from './ui/partCardContent';
 import { Guide } from './ui/Guide';
 import { guideSeen, markGuideSeen } from './ui/guide';
 import { HexCard } from './ui/HexCard';
@@ -238,7 +240,7 @@ export function App() {
       const el = e.target as HTMLElement | null;
       const tag = el?.tagName?.toLowerCase() ?? '';
       const focus = el?.closest?.('.part-row') ? 'part-row' : tag === 'button' ? 'button' : tag === 'input' || tag === 'select' || tag === 'textarea' ? 'text' : 'other';
-      const action = cardKeyAction({ key: e.key, cardOpen: cardId !== null || hexCardOpen, selectedIsChip: hasCard(editor.selected), focus });
+      const action = cardKeyAction({ key: e.key, cardOpen: cardId !== null || hexCardOpen, selectedIsChip: hasCard(editor.selected), midPlacement: editor.midPlacement, focus });
       if (action !== 'close' && action !== 'swallow' && e.key === 'Escape' && flagged) {
         e.preventDefault();
         setShownWarning(null);
@@ -271,7 +273,7 @@ export function App() {
   const closeCard = useCallback(() => setCardId(null), []);
 
   const hintMove = (e: { clientX: number; clientY: number; buttons: number }, key: string | null, target: HintTarget | null) => {
-    const offered = hintOffered(target, { placing: editor.placing, dragging: !!editor.bendDrag || e.buttons !== 0, cardOpen: cardId !== null || hexCardOpen });
+    const offered = hintOffered(target, { midPlacement: editor.midPlacement, dragging: !!editor.bendDrag || e.buttons !== 0, cardOpen: cardId !== null || hexCardOpen });
     if (!offered || key === null) return hideHint();
     if (hint && hintOn.current === key) return;
     window.clearTimeout(hintTimer.current);
@@ -363,6 +365,7 @@ export function App() {
             zoom={zoom}
             onZoom={setZoom}
           />
+          <p className="tray-note">{t('tray.cardNote')}</p>
           <StatusLine text={message.text} warn={message.warn} />
           <div className="board-scroll">
             <Board
@@ -376,6 +379,7 @@ export function App() {
               selectedId={editor.selectedId}
               zoom={zoom}
               placing={editor.placing}
+              midPlacement={editor.midPlacement}
               preview={preview}
               onHoverHole={setHoverHole}
               onPointerMoveBoard={editor.setPointer}
@@ -514,7 +518,8 @@ export function App() {
           <PartsList circuit={circuit} result={result} selectedId={editor.selectedId} onSelect={editor.setSelectedId} fold={fold('parts')} />
         </aside>
       {cardPart && cardPart.type === 'relay' && <RelayCard part={cardPart} circuit={circuit} result={result} onClose={closeCard} />}
-      {cardPart && cardPart.type !== 'relay' && <ChipCard part={cardPart} circuit={circuit} result={result} onClose={closeCard} />}
+      {cardPart && hasSimpleCard(cardPart.type) && <PartCard part={cardPart} circuit={circuit} result={result} onClose={closeCard} />}
+      {cardPart && cardPart.type !== 'relay' && !hasSimpleCard(cardPart.type) && <ChipCard part={cardPart} circuit={circuit} result={result} onClose={closeCard} />}
       {hexCardOpen && !cardPart && <HexCard onClose={closeHexCard} />}
       {guideOpen && <Guide config={board.config} lang={lang} onLang={chooseLang} langNames={{ en: EN_NAME, el: EL_NAME }} onClose={closeGuide} />}
       {hint &&

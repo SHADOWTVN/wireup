@@ -6,8 +6,8 @@ import { typeHasCard } from './chipCardContent';
 export type HintTarget = { kind: 'part'; type: ComponentType } | { kind: 'hex' };
 
 /** Only for things with a card, and never mid-edit. */
-export function hintOffered(target: HintTarget | null, state: { placing: boolean; dragging: boolean; cardOpen: boolean }): boolean {
-  if (!target || state.placing || state.dragging || state.cardOpen) return false;
+export function hintOffered(target: HintTarget | null, state: { midPlacement: boolean; dragging: boolean; cardOpen: boolean }): boolean {
+  if (!target || state.midPlacement || state.dragging || state.cardOpen) return false;
   return target.kind === 'hex' || typeHasCard(target.type);
 }
 

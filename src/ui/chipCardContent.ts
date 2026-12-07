@@ -3,6 +3,7 @@ import type { Circuit } from '../circuit/circuit';
 import { getType, pinKind, type ChipInfo, type Part, type PinKind } from '../components/catalog';
 import { dateText, partLabel, t, words, type ChipType } from '../i18n';
 import { levelOf, type BenchResult } from '../sim/bench';
+import { hasSimpleCard } from './partCardContent';
 
 export const PIN_KINDS: readonly PinKind[] = ['input', 'output', 'inout', 'control', 'power', 'ground'];
 
@@ -46,7 +47,7 @@ export interface ChipCard {
 
 export const typeHasCard = (type: string): boolean => {
   const def = getType(type as ChipType);
-  return !!(def.chip || def.relay);
+  return !!(def.chip || def.relay || hasSimpleCard(type));
 };
 
 export const hasCard = (part: Part | null | undefined): part is Part => !!part && typeHasCard(part.type);
@@ -126,10 +127,21 @@ export function chipCard(part: Part, circuit: Circuit, result: BenchResult): Chi
 }
 
 /** Unless a part is being placed. */
-export function doubleClickAction(o: { onCorner: boolean; partType: string | null; placing: boolean }): 'remove-corner' | 'open-card' | null {
+export function doubleClickAction(o: { onCorner: boolean; partType: string | null; midPlacement: boolean }): 'remove-corner' | 'open-card' | null {
   if (o.onCorner) return 'remove-corner';
-  if (o.placing || !o.partType) return null;
+  if (o.midPlacement || !o.partType) return null;
   return typeHasCard(o.partType) ? 'open-card' : null;
+}
+
+/**
+ * What a click on the board does when it lands on a part. Select tool: select it. A part tool with nothing pending: a part with a
+ * card takes the click and nothing is placed (so a double-click only opens its card); a wire lets the click through to the hole.
+ * Mid-placement the parts are click-through.
+ */
+export function partClickAction(o: { placing: boolean; midPlacement: boolean; partType: string | null }): 'select-part' | 'ignore' | 'hole' {
+  if (!o.partType) return 'hole';
+  if (!o.placing) return 'select-part';
+  return !o.midPlacement && typeHasCard(o.partType) ? 'ignore' : 'hole';
 }
 
 /** While the card is open, other keys are kept from the board. */
@@ -137,9 +149,11 @@ export function cardKeyAction(o: {
   key: string;
   cardOpen: boolean;
   selectedIsChip: boolean;
+  /** A first click or a move is under way. */
+  midPlacement?: boolean;
   focus: 'text' | 'button' | 'part-row' | 'other';
 }): 'close' | 'swallow' | 'open' | null {
   if (o.cardOpen) return o.key === 'Escape' ? 'close' : o.key === 'Tab' ? null : 'swallow';
-  if (o.key === 'Enter' && o.selectedIsChip && (o.focus === 'other' || o.focus === 'part-row')) return 'open';
+  if (o.key === 'Enter' && o.selectedIsChip && !o.midPlacement && (o.focus === 'other' || o.focus === 'part-row')) return 'open';
   return null;
 }

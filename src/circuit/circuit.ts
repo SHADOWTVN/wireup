@@ -1,6 +1,6 @@
 /** The built circuit and its netlist. */
 import type { Breadboard, Reservation } from '../board/breadboard';
-import { coveredHoles, footprintProblem, getType, pinsFromClicks, PlacementError, type ChipOutputs, type ComponentType, type Part, type PartProps, type PlacementProblem } from '../components/catalog';
+import { coveredHoles, footprintProblem, getType, pinsFromClicks, PlacementError, type BodyKind, type ChipOutputs, type ComponentType, type Part, type PartProps, type PlacementProblem } from '../components/catalog';
 import type { Element, Netlist } from '../sim/netlist';
 
 /** A chip may give just `at`, its upper-left pin's hole. */
@@ -73,7 +73,14 @@ export function createCircuit(breadboard: Breadboard): Circuit {
     return null;
   };
 
-  const checkPlacement = (type: ComponentType, pins: Record<string, string>, ignorePartId?: string): Verdict => {
+  const bodyKind = (t: ComponentType): BodyKind => (getType(t).chip ? 'chip' : getType(t).relay ? 'relay' : 'switch');
+  const isWideChip = (t: ComponentType) => {
+    const f = getType(t).footprint;
+    return f.kind === 'dip' && !!f.wide;
+  };
+  /** `strict` counts every body (relay and switch too); loading a save counts only a wide chip's, as it always did. */
+  const checkPlacement = (type: ComponentType, pins: Record<string, string>, ignorePartId?: string, strict = true): Verdict => {
+    const bodyOf = (t: ComponentType, p: Record<string, string>) => (strict || isWideChip(t) ? coveredHoles(t, p, breadboard) : []);
     const def = getType(type);
     const used = new Set<string>();
     for (const pin of def.pins) {
@@ -88,23 +95,23 @@ export function createCircuit(breadboard: Breadboard): Circuit {
     }
     const shape = footprintProblem(type, pins, breadboard);
     if (shape) return { ok: false, problem: shape };
-    // A wide chip's body blocks the holes under it.
+    // A body blocks the holes under it: no lead goes there, and no body goes over a lead.
     for (const other of parts) {
       if (other.id === ignorePartId) continue;
-      const under = new Set(coveredHoles(other.type, other.pins, breadboard));
+      const under = new Set(bodyOf(other.type, other.pins));
       const hole = def.pins.map((p) => pins[p]).find((h) => under.has(h));
-      if (hole) return { ok: false, problem: { code: 'under-chip', hole, number: getType(other.type).chip?.number ?? '' } };
+      if (hole) return { ok: false, problem: { code: 'under-body', hole, body: bodyKind(other.type), number: getType(other.type).chip?.number ?? '' } };
     }
-    for (const hole of coveredHoles(type, pins, breadboard)) {
+    for (const hole of bodyOf(type, pins)) {
       const occ = occupantOf(hole);
-      if (occ?.kind === 'fixed') return { ok: false, problem: { code: 'covers-fixed', hole, occupant: occ.reservation.occupant } };
-      if (occ && occ.partId !== ignorePartId) return { ok: false, problem: { code: 'covers-taken', hole } };
+      if (occ?.kind === 'fixed') return { ok: false, problem: { code: 'covers-fixed', hole, occupant: occ.reservation.occupant, body: bodyKind(type) } };
+      if (occ && occ.partId !== ignorePartId) return { ok: false, problem: { code: 'covers-taken', hole, body: bodyKind(type) } };
     }
     return { ok: true };
   };
 
-  const addPart = (type: ComponentType, pins: Record<string, string>, props: PartProps = {}): Part => {
-    const verdict = checkPlacement(type, pins);
+  const add = (type: ComponentType, pins: Record<string, string>, props: PartProps, strict: boolean): Part => {
+    const verdict = checkPlacement(type, pins, undefined, strict);
     if (!verdict.ok) throw new PlacementError(verdict.problem);
     const problem = getType(type).propsProblem?.(props, breadboard);
     if (problem) throw new PlacementError(problem);
@@ -113,6 +120,7 @@ export function createCircuit(breadboard: Breadboard): Circuit {
     parts.push(part);
     return part;
   };
+  const addPart = (type: ComponentType, pins: Record<string, string>, props: PartProps = {}): Part => add(type, pins, props, true);
 
   const getPart = (partId: string) => parts.find((p) => p.id === partId);
 
@@ -208,7 +216,7 @@ export function createCircuit(breadboard: Breadboard): Circuit {
           pins = r.pins;
         }
         if (!pins) throw new PlacementError({ code: 'pin-missing', type: p.type, pin: getType(p.type).pins[0] });
-        addPart(p.type, pins, p.props);
+        add(p.type, pins, p.props ?? {}, false);
       }
     },
   };
